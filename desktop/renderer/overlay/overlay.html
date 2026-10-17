@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>badbad_tomato · overlay</title>
+<link rel="stylesheet" href="../common/tokens.css">
+<style>
+  html, body { background: transparent; height: 100%; overflow: hidden; }
+  body { margin: 0; }
+  .evil-tomato-el {
+    position: fixed; cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform;
+  }
+  .evil-tomato-el svg { overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+  .evil-tomato-el.spawn { animation: evilSpawnIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes evilSpawnIn {
+    0% { transform: scale(0) rotate(-90deg); opacity: 0; }
+    60% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  .evil-tomato-el:hover { transform: scale(1.18) rotate(-4deg); }
+  .evil-tomato-el.jiggle { animation: evilJiggle 0.45s ease; }
+  @keyframes evilJiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-12deg) scale(1.1); }
+    50% { transform: rotate(10deg) scale(0.95); }
+    75% { transform: rotate(-6deg); }
+  }
+  .evil-say {
+    position: fixed; pointer-events: none;
+    background: var(--card); color: var(--danger);
+    border: 2px solid var(--danger); border-radius: 10px;
+    font-family: var(--font-cartoon); font-size: 13px;
+    padding: 4px 10px; z-index: 10;
+    transform: translate(-50%, -100%);
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+  .evil-say::after {
+    content: ""; position: absolute; left: 50%; bottom: -7px;
+    width: 10px; height: 10px; background: var(--card);
+    border-right: 2px solid var(--danger); border-bottom: 2px solid var(--danger);
+    transform: translateX(-50%) rotate(45deg);
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script src="../common/tomato.js"></script>
+  <script src="../common/sound.js"></script>
+  <script src="../../main/engine.js"></script>
+  <script src="../../main/store.js"></script>
+  <script src="../common/mock.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    /* 全屏透明覆盖层：邪番茄按 slot 百分比散布在桌面边缘
+     * 点击穿透 + forward；悬停到番茄上时恢复交互（overlay-interact） */
+    const stage = document.getElementById('stage');
+    const SAYS = ['炸了！', '嘿嘿', '再摸呀', '催你开工', '就知道拖', '摸鱼第一名', '再来一只？', '跑不掉的'];
+    let renderedSlots = [];
+
+    // 12 个边缘槽位（%定位，避开中央工作区）
+    const SLOT_POS = [
+      [4, 12], [12, 4], [88, 4], [96, 12], [96, 60], [4, 60],
+      [4, 88], [12, 96], [50, 96], [88, 96], [96, 88], [78, 4]
+    ];
+
+    function render(s) {
+      window.BADBAD_STATE = s;
+      const slots = s.evilSlots || [];
+      const added = slots.filter(x => !renderedSlots.includes(x));
+      slots.forEach(slot => {
+        if (stage.querySelector('[data-slot="' + slot + '"]')) return;
+        const pos = SLOT_POS[slot % 12];
+        const size = 56 + Math.floor(Math.random() * 3) * 10;
+        const el = document.createElement('div');
+        el.className = 'evil-tomato-el' + (added.includes(slot) ? ' spawn' : '');
+        el.dataset.slot = slot;
+        // 边缘对齐：按槽位百分比吸附到对应边
+        el.style.left = 'calc(' + pos[0] + '% - ' + (pos[0] < 10 ? 0 : size) + 'px + ' + (Math.random() * 30 - 15) + 'px)';
+        el.style.top = 'calc(' + pos[1] + '% - ' + (pos[1] < 10 ? -8 : size) + 'px + ' + (Math.random() * 20 - 10) + 'px)';
+        el.innerHTML = TomatoSVG.evilSvg(size);
+        el.addEventListener('mouseenter', () => {
+          badbad.action('overlay-interact', true);
+          showSay(el);
+        });
+        el.addEventListener('mouseleave', () => {
+          badbad.action('overlay-interact', false);
+          hideSay();
+        });
+        el.addEventListener('click', () => {
+          el.classList.remove('jiggle'); void el.offsetWidth; el.classList.add('jiggle');
+          Sound.play('evilSpawn');
+          badbad.action('evil-clicked');
+        });
+        stage.appendChild(el);
+      });
+      // 清理已驱散的
+      Array.from(stage.children).forEach(el => {
+        const slot = Number(el.dataset.slot);
+        if (!slots.includes(slot)) {
+          el.remove();
+          hideSay();
+        }
+      });
+      renderedSlots = slots.slice();
+    }
+
+    let sayEl = null;
+    function showSay(anchor) {
+      hideSay();
+      sayEl = document.createElement('div');
+      sayEl.className = 'evil-say';
+      sayEl.textContent = SAYS[Math.floor(Math.random() * SAYS.length)];
+      const r = anchor.getBoundingClientRect();
+      sayEl.style.left = (r.left + r.width / 2) + 'px';
+      sayEl.style.top = (r.top - 8) + 'px';
+      document.body.appendChild(sayEl);
+    }
+    function hideSay() { if (sayEl) { sayEl.remove(); sayEl = null; } }
+
+    badbad.onState(render);
+    badbad.onUI(u => { if (u.type === 'sound') Sound.play(u.name); });
+  })();
+  </script>
+</body>
+</html>

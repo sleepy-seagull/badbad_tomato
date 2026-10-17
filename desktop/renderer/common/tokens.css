@@ -1,0 +1,150 @@
+/* ============================================================
+ * badbad_tomato 设计令牌 + 共享组件（从 prototype.html / ui-style-guide.html 移植）
+ * 深色为默认；[data-theme="light"] 切浅色（与原型一致）
+ * ============================================================ */
+
+/* ---------- 设计令牌 ---------- */
+:root {
+  --bg: #101022;
+  --card: #1a1a2e;
+  --elev: #23233c;
+  --stroke: #101022;
+  --text-1: #e8e8e8;
+  --text-2: rgba(232, 232, 232, 0.6);
+  --text-3: rgba(232, 232, 232, 0.38);
+  --tomato: #e63946;
+  --tomato-hi: #ff6b6b;
+  --tomato-dark: #c1121f;
+  --green: #06d6a0;
+  --green-dark: #04936d;
+  --warn: #ffd166;
+  --danger: #ef476f;
+  --info-blue: #5a7d9a;
+  --radius: 24px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --shadow-hard: 7px 7px 0 rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 14px 28px rgba(0, 0, 0, 0.4);
+  --font-main: "Noto Sans SC", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, sans-serif;
+  --font-num: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --font-cartoon: "ZCOOL KuaiLe", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --stroke-w: 2px;
+}
+
+[data-theme="light"] {
+  --bg: #fdf6ec;
+  --card: #ffffff;
+  --elev: #f7efdf;
+  --stroke: #1a1a2e;
+  --text-1: #1a1a2e;
+  --text-2: rgba(26, 26, 46, 0.62);
+  --text-3: rgba(26, 26, 46, 0.4);
+  --shadow-hard: 7px 7px 0 rgba(26, 26, 46, 0.22);
+  --shadow-float: 0 14px 28px rgba(26, 26, 46, 0.18);
+}
+
+/* ---------- 基础 ---------- */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-main);
+  color: var(--text-1);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--text-3); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+button { font-family: inherit; }
+input, select { font-family: inherit; color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- 共享组件 ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--font-cartoon); font-size: 15px; font-weight: 400;
+  padding: 10px 18px; border-radius: var(--radius-md);
+  border: var(--stroke-w) solid var(--text-1);
+  background: var(--card); color: var(--text-1);
+  cursor: pointer; user-select: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s ease;
+}
+.btn:hover { background: var(--elev); }
+.btn:active { transform: translate(0, 2px); }
+.btn-main { border-width: 2.5px; box-shadow: var(--shadow-hard); }
+.btn-main:active { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); }
+.btn-sub { font-size: 13px; padding: 7px 13px; border-radius: var(--radius-sm); border-color: var(--text-3); color: var(--text-2); }
+.btn-flat { background: none; border: none; color: var(--text-2); padding: 6px 8px; border-radius: var(--radius-sm); }
+.btn-flat:hover { color: var(--text-1); background: rgba(128, 128, 128, 0.12); }
+.btn[data-variant="work"] { border-color: var(--tomato); color: var(--tomato-hi); }
+.btn[data-variant="good"] { border-color: var(--green); color: var(--green); }
+.btn[data-variant="warn"] { border-color: var(--danger); color: var(--danger); }
+.btn[data-variant="ghost"] { background: none; border-color: var(--text-3); color: var(--text-2); }
+
+.chip {
+  font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  border: 1.5px solid var(--info-blue); color: var(--text-2);
+  cursor: pointer; user-select: none; background: transparent;
+  transition: all 0.15s ease; white-space: nowrap;
+}
+.chip:hover { color: var(--text-1); border-color: var(--text-2); }
+.chip.active { background: var(--info-blue); color: #fff; border-color: var(--info-blue); }
+
+.tag {
+  display: inline-block; font-size: 11px; padding: 2px 8px;
+  border-radius: 6px; background: var(--elev); color: var(--text-2); border: 1px solid var(--text-3);
+}
+
+/* 开关（checkbox 滑块） */
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: var(--elev); border: 1.5px solid var(--text-3);
+  border-radius: 22px; transition: 0.2s;
+}
+.switch .slider::before {
+  content: ""; position: absolute; height: 14px; width: 14px;
+  left: 3px; top: 50%; transform: translateY(-50%);
+  background: var(--text-2); border-radius: 50%; transition: 0.2s;
+}
+.switch input:checked + .slider { background: var(--green-dark); border-color: var(--green); }
+.switch input:checked + .slider::before { transform: translate(17px, -50%); background: #fff; }
+
+/* 历史条目 */
+.history-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 12px; border: 1.5px solid var(--text-3);
+  border-radius: var(--radius-md); background: var(--card);
+}
+.history-item .h-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.history-item .h-emoji {
+  width: 34px; height: 34px; flex: none; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+  border: 1.5px solid var(--text-3); background: var(--elev);
+}
+.history-item.explode { border-color: rgba(239, 70, 111, 0.5); background: rgba(239, 70, 111, 0.06); }
+.history-item.explode .h-emoji { border-color: var(--danger); }
+.history-item .h-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.history-item .h-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-item .h-meta { font-size: 11px; color: var(--text-3); }
+.history-item .h-right { font-size: 12px; color: var(--text-2); text-align: right; }
+
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 28px 0; color: var(--text-3); font-size: 13px; text-align: center;
+}
+
+/* 番茄角色通用容器 */
+.tomato-svg { display: block; }
+
+/* 侵蚀效果（>=3 只邪番茄时 UI 轻微歪斜） */
+body.eroded { animation: erodeTilt 2.4s ease-in-out infinite; }
+@keyframes erodeTilt {
+  0%, 100% { transform: rotate(-0.25deg); }
+  50% { transform: rotate(0.25deg); }
+}

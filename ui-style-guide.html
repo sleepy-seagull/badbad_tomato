@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>badbad_tomato UI 风格指南</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* === 视觉层 — 色彩调色板 === */
+  --color-tomato-50: #fff1f3;
+  --color-tomato-100: #ffdfe4;
+  --color-tomato-300: #ff8e9e;
+  --color-tomato-500: #e63946;
+  --color-tomato-600: #c1272d;
+  --color-tomato-700: #9d1b22;
+
+  --color-leaf-300: #5ee5b8;
+  --color-leaf-500: #06d6a0;
+  --color-leaf-700: #2d6a4f;
+
+  --color-evil-400: #9d4edd;
+  --color-evil-500: #6a0572;
+  --color-evil-700: #3d0240;
+
+  --color-neutral-50: #1a1a2e;
+  --color-neutral-100: #16213e;
+  --color-neutral-200: #0f3460;
+  --color-neutral-300: #2a2a4a;
+  --color-neutral-400: #3a3a5a;
+  --color-neutral-600: #a0a0b8;
+  --color-neutral-700: #e8e8e8;
+
+  --color-accent-400: #7ad7f0;
+  --color-accent-500: #4cc9f0;
+  --color-warning-500: #ffd166;
+
+  /* === 语义层 — 角色引用 === */
+  --color-brand: var(--color-tomato-500);
+  --color-brand-hover: var(--color-tomato-600);
+  --color-brand-active: var(--color-tomato-700);
+  --color-brand-light: var(--color-tomato-300);
+
+  --color-text-primary: var(--color-neutral-700);
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-muted: #6c6c8a;
+  --color-text-inverse: #ffffff;
+
+  --color-bg-page: var(--color-neutral-50);
+  --color-bg-surface: var(--color-neutral-100);
+  --color-bg-elevated: var(--color-neutral-200);
+  --color-bg-subtle: #1a1a3e;
+
+  --color-border-default: var(--color-neutral-300);
+  --color-border-light: var(--color-neutral-400);
+  --color-border-focus: var(--color-tomato-500);
+
+  --color-feedback-success: var(--color-leaf-500);
+  --color-feedback-warning: var(--color-warning-500);
+  --color-feedback-error: var(--color-tomato-500);
+  --color-feedback-evil: var(--color-evil-500);
+
+  /* === 间距 === */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  --spacing-3xl: 64px;
+
+  /* === 字体 === */
+  --font-family-display: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+  --font-family-body: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-md: 15px;
+  --font-size-lg: 18px;
+  --font-size-xl: 22px;
+  --font-size-2xl: 28px;
+  --font-size-3xl: 36px;
+  --font-size-display: 48px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --font-lineHeight-tight: 1.25;
+  --font-lineHeight-normal: 1.6;
+  --font-lineHeight-relaxed: 1.8;
+
+  /* === 圆角 === */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  /* === 阴影 === */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.25);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.3);
+  --shadow-xl: 0 16px 48px rgba(0,0,0,0.4);
+  --shadow-glow: 0 0 20px rgba(230,57,70,0.3);
+
+  /* === 动效 === */
+  --motion-duration-fast: 150ms;
+  --motion-duration-normal: 300ms;
+  --motion-duration-slow: 500ms;
+  --motion-easing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --motion-easing-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-easing-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* === 线条（卡通线条风格核心）=== */
+  --stroke-width-thin: 1.5px;
+  --stroke-width-regular: 2px;
+  --stroke-width-bold: 3px;
+  --stroke-color: var(--color-bg-page);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font-family-body);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  line-height: var(--font-lineHeight-normal);
+  overflow-x: hidden;
+}
+
+/* === 导航 === */
+.sidebar {
+  position: fixed;
+  left: 0; top: 0;
+  width: 260px;
+  height: 100vh;
+  background: var(--color-bg-surface);
+  border-right: 2px dashed var(--color-border-light);
+  padding: 24px 20px;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.sidebar-logo {
+  font-family: var(--font-family-display);
+  font-size: 20px;
+  color: var(--color-brand);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-subtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--color-border-light);
+}
+
+.sidebar nav a {
+  display: block;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 2px;
+  transition: all var(--motion-duration-fast) var(--motion-easing-smooth);
+}
+
+.sidebar nav a:hover {
+  background: var(--color-bg-elevated);
+  color: var(--color-brand-light);
+  transform: translateX(4px);
+}
+
+.sidebar nav a.sub { padding-left: 28px; font-size: 12px; }
+
+/* === 主内容 === */
+.main { margin-left: 260px; padding: 60px 80px; max-width: 960px; }
+
+/* Hero */
+.hero {
+  text-align: center;
+  padding: 40px 0 60px;
+  border-bottom: 2px dashed var(--color-border-light);
+  margin-bottom: 60px;
+}
+
+.hero h1 {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-display);
+  margin-bottom: 8px;
+}
+
+.hero h1 .accent { color: var(--color-brand); }
+
+.hero-subtitle { font-size: 16px; color: var(--color-text-secondary); }
+
+/* 章节 */
+.section { margin-bottom: 64px; }
+
+.section-title {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-2xl);
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--color-border-default);
+  display: flex; align-items: center; gap: 12px;
+}
+
+.section-title .num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px;
+  background: var(--color-brand); color: var(--color-bg-page);
+  border-radius: var(--radius-full);
+  font-size: 14px; font-family: var(--font-family-body); font-weight: 700;
+}
+
+.subsection-title {
+  font-size: var(--font-size-lg);
+  color: var(--color-text-primary);
+  margin: 32px 0 16px;
+  padding-left: 16px;
+  border-left: 3px solid var(--color-brand);
+}
+
+h3 {
+  font-size: 15px; color: var(--color-accent-500);
+  margin: 24px 0 12px;
+}
+
+p { margin-bottom: 16px; color: var(--color-text-secondary); font-size: var(--font-size-md); }
+
+ul, ol { margin: 12px 0 16px 24px; }
+li { margin-bottom: 8px; color: var(--color-text-secondary); font-size: var(--font-size-md); }
+strong { color: var(--color-text-primary); font-weight: 500; }
+
+code {
+  font-family: var(--font-family-mono); font-size: 13px;
+  background: var(--color-bg-subtle); padding: 2px 6px;
+  border-radius: 4px; color: var(--color-accent-500);
+}
+
+/* === 卡片 === */
+.card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  margin: 20px 0;
+  box-shadow: var(--shadow-md);
+}
+
+.card-title { font-size: 16px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 12px; }
+
+/* === 表格 === */
+table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+
+th {
+  background: var(--color-bg-elevated); color: var(--color-text-primary);
+  font-weight: 500; text-align: left;
+  padding: 10px 14px; border-bottom: 2px solid var(--color-border-light);
+  font-size: 12px;
+}
+
+td {
+  padding: 10px 14px; border-bottom: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary); font-size: 13px;
+}
+
+tr:hover td { background: var(--color-bg-surface); }
+
+/* === 色板展示 === */
+.color-palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin: 20px 0; }
+
+.color-swatch {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+}
+
+.color-swatch .swatch-top { height: 80px; }
+.color-swatch .swatch-info { padding: 10px 12px; background: var(--color-bg-surface); }
+.color-swatch .swatch-name { font-family: var(--font-family-mono); font-size: 11px; color: var(--color-text-secondary); }
+.color-swatch .swatch-value { font-family: var(--font-family-mono); font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+
+/* === 令牌输出展示 === */
+.token-output {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  padding: 16px 20px;
+  margin: 16px 0;
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--color-text-secondary);
+  overflow-x: auto;
+}
+
+.token-output .css-prop { color: var(--color-accent-500); }
+.token-output .css-val { color: var(--color-leaf-500); }
+.token-output .css-comment { color: var(--color-text-muted); }
+
+/* === 组件展示 === */
+.component-demo {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: 32px;
+  margin: 20px 0;
+  display: flex; flex-wrap: wrap; gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 按钮 */
+.demo-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: var(--radius-sm);
+  font-family: var(--font-family-body); font-size: 14px;
+  cursor: pointer; border: 2px solid;
+  transition: all var(--motion-duration-normal) var(--motion-easing-bounce);
+  position: relative;
+}
+
+.demo-btn.primary { background: var(--color-brand); color: white; border-color: var(--color-bg-page); }
+.demo-btn.primary:hover { background: var(--color-brand-hover); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.demo-btn.secondary { background: var(--color-bg-surface); color: var(--color-text-primary); border-color: var(--color-border-light); }
+.demo-btn.ghost { background: transparent; color: var(--color-brand); border-color: transparent; }
+.demo-btn.danger { background: var(--color-feedback-error); color: white; border-color: var(--color-bg-page); }
+.demo-btn:active { transform: translateY(0) scale(0.97); }
+
+/* 标签 */
+.demo-tag {
+  display: inline-block; padding: 3px 10px;
+  border-radius: var(--radius-full); font-size: 12px;
+  border: 1.5px solid;
+}
+
+.demo-tag.success { background: rgba(6,214,160,0.15); color: var(--color-leaf-500); border-color: var(--color-leaf-500); }
+.demo-tag.warning { background: rgba(255,209,102,0.15); color: var(--color-warning-500); border-color: var(--color-warning-500); }
+.demo-tag.error { background: rgba(230,57,70,0.15); color: var(--color-brand-light); border-color: var(--color-brand); }
+
+/* 番茄角色展示区 */
+.tomato-showcase {
+  display: flex; flex-wrap: wrap; gap: 24px; justify-content: center;
+  padding: 32px;
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  margin: 20px 0;
+}
+
+.tomato-showcase-item { text-align: center; }
+.tomato-showcase-item svg { width: 80px; height: 80px; }
+.tomato-showcase-item .name { font-size: 12px; color: var(--color-text-secondary); margin-top: 4px; }
+
+/* 计时器组件 */
+.timer-demo {
+  width: 240px; height: 240px;
+  border-radius: var(--radius-full);
+  border: 4px solid var(--color-border-light);
+  background: var(--color-bg-elevated);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative;
+  box-shadow: var(--shadow-lg);
+}
+
+.timer-demo .timer-time { font-family: var(--font-family-mono); font-size: 36px; color: var(--color-text-primary); }
+.timer-demo .timer-phase { font-size: 12px; color: var(--color-text-muted); margin-top: 4px; }
+.timer-demo .timer-accumulated { position: absolute; bottom: 24px; font-size: 11px; color: var(--color-leaf-500); }
+
+/* 线条风格说明 */
+.line-style-demo {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;
+}
+
+.line-style-item {
+  background: var(--color-bg-surface); border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md); padding: 20px;
+}
+
+.line-style-item .label { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 12px; }
+.line-style-item .preview { display: flex; align-items: center; justify-content: center; height: 60px; }
+
+/* === 响应式 === */
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .main { margin-left: 0; padding: 40px 20px; }
+  .color-palette { grid-template-columns: 1fr 1fr; }
+  .line-style-demo { grid-template-columns: 1fr; }
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--color-bg-page); }
+::-webkit-scrollbar-thumb { background: var(--color-border-light); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- 导航 -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <svg width="28" height="28" viewBox="0 0 100 100">
+      <circle cx="50" cy="55" r="35" fill="#e63946" stroke="#1a1a2e" stroke-width="3"/>
+      <path d="M 40 20 Q 45 10 50 15 Q 55 10 60 20 L 55 30 L 45 30 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+      <circle cx="40" cy="50" r="3" fill="#1a1a2e"/>
+      <circle cx="60" cy="50" r="3" fill="#1a1a2e"/>
+      <path d="M 38 65 Q 50 72 62 65" fill="none" stroke="#1a1a2e" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    badbad_tomato
+  </div>
+  <div class="sidebar-subtitle">UI 风格指南 · 卡通线条风格</div>
+  <nav>
+    <a href="#philosophy">1 设计理念</a>
+    <a href="#tokens">2 设计令牌</a>
+    <a href="#token-naming" class="sub">2.1 命名规范</a>
+    <a href="#token-color" class="sub">2.2 色彩系统</a>
+    <a href="#token-spacing" class="sub">2.3 间距系统</a>
+    <a href="#token-type" class="sub">2.4 字体系统</a>
+    <a href="#token-shadow" class="sub">2.5 阴影圆角</a>
+    <a href="#token-motion" class="sub">2.6 动效系统</a>
+    <a href="#line-style">3 卡通线条风格</a>
+    <a href="#components">4 组件规范</a>
+    <a href="#comp-timer" class="sub">4.1 计时器</a>
+    <a href="#comp-tomato" class="sub">4.2 番茄角色</a>
+    <a href="#comp-button" class="sub">4.3 按钮</a>
+    <a href="#comp-tag" class="sub">4.4 状态标签</a>
+    <a href="#icons">5 图标系统</a>
+    <a href="#templates">6 页面模板</a>
+    <a href="#dark-mode">7 深色模式</a>
+  </nav>
+</aside>
+
+<!-- 主内容 -->
+<main class="main">
+
+<!-- Hero -->
+<div class="hero">
+  <svg width="100" height="100" viewBox="0 0 100 100" style="margin-bottom: 16px;">
+    <circle cx="50" cy="58" r="36" fill="#e63946" stroke="#1a1a2e" stroke-width="3"/>
+    <ellipse cx="50" cy="58" rx="14" ry="8" fill="#ff6b6b" opacity="0.3"/>
+    <path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 58 30 L 42 30 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+    <path d="M 45 28 L 42 22 M 50 28 L 50 20 M 55 28 L 58 22" stroke="#2d6a4f" stroke-width="1.5" fill="none"/>
+    <circle cx="38" cy="52" r="4" fill="#1a1a2e"/>
+    <circle cx="62" cy="52" r="4" fill="#1a1a2e"/>
+    <circle cx="39" cy="51" r="1.5" fill="#fff"/>
+    <circle cx="63" cy="51" r="1.5" fill="#fff"/>
+    <path d="M 36 68 Q 50 76 64 68" fill="none" stroke="#1a1a2e" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>
+  <h1>UI <span class="accent">风格</span>指南</h1>
+  <p class="hero-subtitle">badbad_tomato 设计系统规范 · 卡通线条风格</p>
+</div>
+
+<!-- 1. 设计理念 -->
+<div class="section" id="philosophy">
+  <h2 class="section-title"><span class="num">1</span>设计理念</h2>
+
+  <p>badbad_tomato 的视觉语言建立在三个关键词上：<strong>手绘感、表情力、暗色基调</strong>。</p>
+
+  <div class="card" style="border-left: 3px solid var(--color-brand);">
+    <div class="card-title">风格定位</div>
+    <p style="margin:0; color: var(--color-text-primary);">卡通线条风格（Cartoon Line Art）—— 以粗黑线条勾勒形体，内部用平涂色块填充，不追求写实渐变与光影。参考 Adventure Time、Bravest Warriors 等动画的线条美学，以及 Redis、Notion 手绘风插画的克制配色。<span style="font-size:11px; color: var(--color-text-muted);">[Expert judgment]</span></p>
+  </div>
+
+  <div class="pain-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;">
+    <div class="card" style="border-top: 3px solid var(--color-brand); padding-top: 20px;">
+      <div class="card-title" style="color: var(--color-brand-light);">手绘感</div>
+      <p style="margin:0; font-size: 13px;">所有图形元素带有可见的线条边框（stroke），不使用纯无边框色块。线条宽度在 1.5-3px 之间，重要元素用粗线，细节用细线。</p>
+    </div>
+    <div class="card" style="border-top: 3px solid var(--color-leaf-500); padding-top: 20px;">
+      <div class="card-title" style="color: var(--color-leaf-500);">表情力</div>
+      <p style="margin:0; font-size: 13px;">番茄角色是情感载体。眼睛大小、嘴巴弧度、眉毛角度都承载状态信息。用户应在不看文字的情况下从角色表情读出当前状态。</p>
+    </div>
+    <div class="card" style="border-top: 3px solid var(--color-accent-500); padding-top: 20px;">
+      <div class="card-title" style="color: var(--color-accent-500);">暗色基调</div>
+      <p style="margin:0; font-size: 13px;">页面以深灰蓝为底（#1a1a2e），番茄红作为主色跳脱而出。暗色基调让番茄角色的表情变化更醒目，也符合长时间使用的护眼需求。</p>
+    </div>
+    <div class="card" style="border-top: 3px solid var(--color-warning-500); padding-top: 20px;">
+      <div class="card-title" style="color: var(--color-warning-500);">情绪映射</div>
+      <p style="margin:0; font-size: 13px;">视觉随用户行为变化。好行为 = 暖色、光晕、圆润；坏行为 = 冷色、歪斜、尖锐。UI 本身就是一面镜子。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 2. 设计令牌 -->
+<div class="section" id="tokens">
+  <h2 class="section-title"><span class="num">2</span>设计令牌</h2>
+
+  <div class="subsection-title" id="token-naming">命名规范</div>
+  <p>所有令牌使用 <code>kebab-case</code>，格式为 <code>{category}-{role}-{shade}</code> 或 <code>{category}-{size}</code>。令牌名必须可直接作为 CSS 自定义属性名（加 <code>--</code> 前缀）和 JavaScript 对象键。</p>
+
+  <table>
+    <thead>
+      <tr><th>令牌类别</th><th>格式</th><th>示例</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>色彩（视觉层）</td><td><code>color-{role}-{shade}</code></td><td><code>color-tomato-500</code>, <code>color-neutral-100</code></td></tr>
+      <tr><td>色彩（语义层）</td><td><code>color-{semantic-role}</code></td><td><code>color-brand</code>, <code>color-text-primary</code></td></tr>
+      <tr><td>间距</td><td><code>spacing-{size}</code></td><td><code>spacing-xs</code>, <code>spacing-md</code></td></tr>
+      <tr><td>字体</td><td><code>font-{property}-{scale}</code></td><td><code>font-size-md</code>, <code>font-weight-bold</code></td></tr>
+      <tr><td>圆角</td><td><code>radius-{size}</code></td><td><code>radius-sm</code>, <code>radius-full</code></td></tr>
+      <tr><td>阴影</td><td><code>shadow-{level}</code></td><td><code>shadow-md</code>, <code>shadow-glow</code></td></tr>
+      <tr><td>线条</td><td><code>stroke-width-{weight}</code></td><td><code>stroke-width-regular</code></td></tr>
+      <tr><td>动效</td><td><code>motion-{property}-{value}</code></td><td><code>motion-duration-fast</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="subsection-title" id="token-color">色彩系统</div>
+
+  <h3>视觉层 — 调色板</h3>
+  <p>配色取自暗灰底 + 番茄红主色 + 绿叶辅色的克制组合。色彩数量刻意限制——卡通线条风格的力量来自线条和表情，不来自渐变色板。<span style="font-size:11px; color: var(--color-text-muted);">[Expert judgment]</span></p>
+
+  <div class="color-palette">
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #1a1a2e;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-neutral-50</div>
+        <div class="swatch-value">#1a1a2e</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #16213e;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-neutral-100</div>
+        <div class="swatch-value">#16213e</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #0f3460;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-neutral-200</div>
+        <div class="swatch-value">#0f3460</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #e63946;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-tomato-500</div>
+        <div class="swatch-value">#e63946</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #ff6b6b;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-tomato-300</div>
+        <div class="swatch-value">#ff6b6b</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #06d6a0;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-leaf-500</div>
+        <div class="swatch-value">#06d6a0</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #6a0572;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-evil-500</div>
+        <div class="swatch-value">#6a0572</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #ffd166;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-warning-500</div>
+        <div class="swatch-value">#ffd166</div>
+      </div>
+    </div>
+    <div class="color-swatch">
+      <div class="swatch-top" style="background: #4cc9f0;"></div>
+      <div class="swatch-info">
+        <div class="swatch-name">color-accent-500</div>
+        <div class="swatch-value">#4cc9f0</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>语义层 — 角色令牌</h3>
+  <p>组件只引用语义层令牌。语义层通过引用视觉层令牌实现——切换主题时只改映射关系，不动组件代码。</p>
+
+  <table>
+    <thead><tr><th>语义令牌</th><th>引用</th><th>使用场景</th></tr></thead>
+    <tbody>
+      <tr><td><code>color-brand</code></td><td><code>color-tomato-500</code></td><td>品牌色：主按钮、活跃导航、计时器边框</td></tr>
+      <tr><td><code>color-brand-hover</code></td><td><code>color-tomato-600</code></td><td>品牌色悬停态</td></tr>
+      <tr><td><code>color-brand-light</code></td><td><code>color-tomato-300</code></td><td>高亮文字、图标强调</td></tr>
+      <tr><td><code>color-text-primary</code></td><td><code>color-neutral-700</code></td><td>正文文字</td></tr>
+      <tr><td><code>color-text-secondary</code></td><td><code>color-neutral-600</code></td><td>辅助文字、说明文案</td></tr>
+      <tr><td><code>color-bg-page</code></td><td><code>color-neutral-50</code></td><td>页面背景</td></tr>
+      <tr><td><code>color-bg-surface</code></td><td><code>color-neutral-100</code></td><td>卡片、面板背景</td></tr>
+      <tr><td><code>color-bg-elevated</code></td><td><code>color-neutral-200</code></td><td>计时器、弹层背景</td></tr>
+      <tr><td><code>color-border-default</code></td><td><code>color-neutral-300</code></td><td>默认边框、分隔线</td></tr>
+      <tr><td><code>color-feedback-success</code></td><td><code>color-leaf-500</code></td><td>成功状态、休息阶段</td></tr>
+      <tr><td><code>color-feedback-evil</code></td><td><code>color-evil-500</code></td><td>邪恶化状态、爆炸惩罚</td></tr>
+    </tbody>
+  </table>
+
+  <div class="token-output">
+<span class="css-comment">/* CSS 自定义属性输出 */</span><br>
+<span class="css-prop">:root</span> {<br>
+&nbsp;&nbsp;<span class="css-comment">/* 视觉层 */</span><br>
+&nbsp;&nbsp;--color-tomato-500: <span class="css-val">#e63946</span>;<br>
+&nbsp;&nbsp;--color-leaf-500: <span class="css-val">#06d6a0</span>;<br>
+&nbsp;&nbsp;--color-neutral-50: <span class="css-val">#1a1a2e</span>;<br>
+<br>
+&nbsp;&nbsp;<span class="css-comment">/* 语义层 */</span><br>
+&nbsp;&nbsp;--color-brand: <span class="css-val">var</span>(--color-tomato-500);<br>
+&nbsp;&nbsp;--color-bg-page: <span class="css-val">var</span>(--color-neutral-50);<br>
+&nbsp;&nbsp;--color-feedback-success: <span class="css-val">var</span>(--color-leaf-500);<br>
+}
+  </div>
+
+  <div class="subsection-title" id="token-spacing">间距系统</div>
+  <p>间距基于 4px 基础网格（8pt grid system 的变体）。<span style="font-size:11px; color: var(--color-text-muted);">[Research-backed]</span></p>
+
+  <table>
+    <thead><tr><th>令牌</th><th>值</th><th>使用场景</th></tr></thead>
+    <tbody>
+      <tr><td><code>spacing-xs</code></td><td>4px</td><td>图标与文字间距、紧凑内边距</td></tr>
+      <tr><td><code>spacing-sm</code></td><td>8px</td><td>按钮内边距、表单字段间距</td></tr>
+      <tr><td><code>spacing-md</code></td><td>16px</td><td>卡片内边距、列表项间距</td></tr>
+      <tr><td><code>spacing-lg</code></td><td>24px</td><td>区块内边距、卡片间距</td></tr>
+      <tr><td><code>spacing-xl</code></td><td>32px</td><td>区块间距、页面边距</td></tr>
+      <tr><td><code>spacing-2xl</code></td><td>48px</td><td>主要布局分割</td></tr>
+    </tbody>
+  </table>
+
+  <div class="subsection-title" id="token-type">字体系统</div>
+  <p>三套字体覆盖不同语义场景。<strong>ZCOOL KuaiLe</strong> 用于标题和番茄角色对话气泡，带有手写卡通气质；<strong>Noto Sans SC</strong> 作为正文字体保证可读性；<strong>JetBrains Mono</strong> 用于计时器数字和数据展示。</p>
+
+  <table>
+    <thead><tr><th>令牌</th><th>值</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td><code>font-family-display</code></td><td>'ZCOOL KuaiLe', sans-serif</td><td>标题、角色对话、品牌名</td></tr>
+      <tr><td><code>font-family-body</code></td><td>'Noto Sans SC', sans-serif</td><td>正文、按钮、表单</td></tr>
+      <tr><td><code>font-family-mono</code></td><td>'JetBrains Mono', monospace</td><td>计时器数字、代码、数据</td></tr>
+      <tr><td><code>font-size-display</code></td><td>48px</td><td>Hero 标题</td></tr>
+      <tr><td><code>font-size-2xl</code></td><td>28px</td><td>章节标题</td></tr>
+      <tr><td><code>font-size-lg</code></td><td>18px</td><td>子标题</td></tr>
+      <tr><td><code>font-size-md</code></td><td>15px</td><td>正文</td></tr>
+      <tr><td><code>font-size-sm</code></td><td>13px</td><td>辅助文字</td></tr>
+      <tr><td><code>font-size-xs</code></td><td>11px</td><td>标注、元信息</td></tr>
+    </tbody>
+  </table>
+
+  <div class="subsection-title" id="token-shadow">阴影与圆角</div>
+
+  <table>
+    <thead><tr><th>令牌</th><th>值</th><th>使用场景</th></tr></thead>
+    <tbody>
+      <tr><td><code>shadow-sm</code></td><td>0 1px 3px rgba(0,0,0,0.2)</td><td>卡片静态态</td></tr>
+      <tr><td><code>shadow-md</code></td><td>0 4px 12px rgba(0,0,0,0.25)</td><td>悬停卡片、下拉</td></tr>
+      <tr><td><code>shadow-lg</code></td><td>0 8px 24px rgba(0,0,0,0.3)</td><td>计时器、弹窗</td></tr>
+      <tr><td><code>shadow-glow</code></td><td>0 0 20px rgba(230,57,70,0.3)</td><td>发光体番茄、传说态</td></tr>
+      <tr><td><code>radius-sm</code></td><td>6px</td><td>按钮、输入框、小元素</td></tr>
+      <tr><td><code>radius-md</code></td><td>12px</td><td>卡片、面板</td></tr>
+      <tr><td><code>radius-full</code></td><td>9999px</td><td>计时器圆形、头像、标签</td></tr>
+    </tbody>
+  </table>
+
+  <div class="subsection-title" id="token-motion">动效系统</div>
+  <p>动效是卡通风格的灵魂。使用弹性缓动（bounce/spring）让元素有"有生命"的弹跳感，而非机械的线性运动。</p>
+
+  <table>
+    <thead><tr><th>令牌</th><th>值</th><th>使用场景</th></tr></thead>
+    <tbody>
+      <tr><td><code>motion-duration-fast</code></td><td>150ms</td><td>悬停、点击反馈</td></tr>
+      <tr><td><code>motion-duration-normal</code></td><td>300ms</td><td>面板展开、标签切换</td></tr>
+      <tr><td><code>motion-duration-slow</code></td><td>500ms</td><td>番茄形态变化、页面转场</td></tr>
+      <tr><td><code>motion-easing-bounce</code></td><td>cubic-bezier(0.68, -0.55, 0.265, 1.55)</td><td>按钮、番茄弹跳</td></tr>
+      <tr><td><code>motion-easing-spring</code></td><td>cubic-bezier(0.34, 1.56, 0.64, 1)</td><td>邪番茄出现、繁衍动画</td></tr>
+      <tr><td><code>motion-easing-smooth</code></td><td>cubic-bezier(0.4, 0, 0.2, 1)</td><td>通用过渡</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- 3. 卡通线条风格 -->
+<div class="section" id="line-style">
+  <h2 class="section-title"><span class="num">3</span>卡通线条风格规范</h2>
+
+  <p>卡通线条风格的核心在于<strong>用线条定义形体，用平涂填充色块</strong>。以下是本产品线条使用的具体规范。</p>
+
+  <table>
+    <thead><tr><th>属性</th><th>规范</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>线条宽度</td>
+        <td>主要形体 3px / 次要元素 2px / 细节 1.5px</td>
+        <td>番茄角色主体用 3px，叶子用 2px，叶脉等细节用 1.5px</td>
+      </tr>
+      <tr>
+        <td>线条颜色</td>
+        <td><code>var(--color-bg-page)</code>（#1a1a2e）</td>
+        <td>线条颜色与页面背景同色，形成"底色反白"效果，增强卡通感</td>
+      </tr>
+      <tr>
+        <td>填充方式</td>
+        <td>纯色平涂，无渐变</td>
+        <td>色块内部不加渐变。高光通过叠加半透明同色圆实现（如番茄高光用 30% 透明度的浅红圆形叠加）</td>
+      </tr>
+      <tr>
+        <td>线条端点</td>
+        <td><code>stroke-linecap: round</code></td>
+        <td>所有开放路径（如嘴巴弧线）使用圆头端点，避免尖锐感</td>
+      </tr>
+      <tr>
+        <td>线条连接</td>
+        <td><code>stroke-linejoin: round</code></td>
+        <td>转角处圆滑过渡，不出现尖角</td>
+      </tr>
+      <tr>
+        <td>SVG ViewBox</td>
+        <td>100x100 标准</td>
+        <td>所有番茄角色 SVG 统一 100x100 viewBox，内容绘制在 20-80 的安全区内</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="line-style-demo" style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;">
+    <div class="line-style-item">
+      <div class="label">正确 — 粗线 + 平涂 + 圆头</div>
+      <div class="preview">
+        <svg width="60" height="60" viewBox="0 0 100 100">
+          <circle cx="50" cy="55" r="35" fill="#e63946" stroke="#1a1a2e" stroke-width="3"/>
+          <path d="M 38 65 Q 50 72 62 65" fill="none" stroke="#1a1a2e" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="line-style-item">
+      <div class="label" style="color: var(--color-brand-light);">错误 — 无线条 + 渐变 + 尖角</div>
+      <div class="preview">
+        <svg width="60" height="60" viewBox="0 0 100 100">
+          <defs><radialGradient id="badg"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="100%" stop-color="#c1272d"/></radialGradient></defs>
+          <circle cx="50" cy="55" r="35" fill="url(#badg)"/>
+          <path d="M 38 65 L 62 65" stroke="#1a1a2e" stroke-width="2.5"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 4. 组件规范 -->
+<div class="section" id="components">
+  <h2 class="section-title"><span class="num">4</span>组件规范</h2>
+
+  <!-- 4.1 计时器 -->
+  <div class="subsection-title" id="comp-timer">计时器组件 (Timer)</div>
+
+  <p>计时器是应用的核心视觉元素，常驻桌面悬浮窗。圆形设计呼应番茄形态，内部显示剩余时间、当前阶段、积累的休息储备。</p>
+
+  <div class="component-demo">
+    <div class="timer-demo">
+      <div class="timer-time">25:00</div>
+      <div class="timer-phase">工作中</div>
+      <div class="timer-accumulated">+7.5min 储备</div>
+    </div>
+  </div>
+
+  <h3>Props</h3>
+  <table>
+    <thead><tr><th>属性</th><th>类型</th><th>默认</th><th>必填</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>phase</code></td><td><code>'work' | 'break' | 'grace' | 'choice'</code></td><td><code>'work'</code></td><td>否</td><td>当前阶段：工作/休息/宽限期/选择面板</td></tr>
+      <tr><td><code>remainingTime</code></td><td><code>number</code>（秒）</td><td>—</td><td>是</td><td>剩余时间，秒为单位</td></tr>
+      <tr><td><code>accumulatedBreak</code></td><td><code>number</code>（分钟）</td><td><code>0</code></td><td>否</td><td>休息储备池余额</td></tr>
+      <tr><td><code>tomatoLevel</code></td><td><code>1 | 2 | 3 | 4 | 5</code></td><td><code>1</code></td><td>否</td><td>番茄进化等级，影响边框样式</td></tr>
+      <tr><td><code>evilCount</code></td><td><code>number</code></td><td><code>0</code></td><td>否</td><td>当前邪番茄数量，影响边框颜色</td></tr>
+      <tr><td><code>size</code></td><td><code>'sm' | 'md' | 'lg'</code></td><td><code>'md'</code></td><td>否</td><td>尺寸：小（悬浮窗）/ 中（默认）/ 大（全屏）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>States</h3>
+  <table>
+    <thead><tr><th>状态</th><th>视觉描述</th><th>触发</th></tr></thead>
+    <tbody>
+      <tr><td>工作中</td><td>边框 <code>color-border-light</code>，数字白色，底部储备绿色</td><td><code>phase='work'</code></td></tr>
+      <tr><td>休息中</td><td>边框 <code>color-feedback-success</code>，数字绿色</td><td><code>phase='break'</code></td></tr>
+      <tr><td>宽限期</td><td>边框 <code>color-feedback-warning</code>，脉冲闪烁动画</td><td><code>phase='grace'</code></td></tr>
+      <tr><td>选择面板</td><td>计时器暂停，底部弹出两个按钮</td><td><code>phase='choice'</code></td></tr>
+      <tr><td>被侵蚀</td><td>边框 <code>color-feedback-evil</code>，边框线条抖动</td><td><code>evilCount > 0</code></td></tr>
+      <tr><td>发光态</td><td>外圈 <code>shadow-glow</code>，金色虚线环</td><td><code>tomatoLevel >= 4</code></td></tr>
+    </tbody>
+  </table>
+
+  <!-- 4.2 番茄角色 -->
+  <div class="subsection-title" id="comp-tomato">番茄角色组件 (TomatoCharacter)</div>
+
+  <p>番茄角色是产品的情感核心，不只是一个装饰图标。它通过形态变化向用户传递当前状态和反馈。</p>
+
+  <div class="tomato-showcase">
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <ellipse cx="50" cy="60" rx="12" ry="14" fill="#e63946" stroke="#1a1a2e" stroke-width="2.5"/>
+        <circle cx="46" cy="56" r="2" fill="#1a1a2e"/>
+        <circle cx="54" cy="56" r="2" fill="#1a1a2e"/>
+      </svg>
+      <div class="name">L1 种子</div>
+    </div>
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="55" r="25" fill="#e63946" stroke="#1a1a2e" stroke-width="2.5"/>
+        <path d="M 45 28 L 48 18 L 52 28 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+        <circle cx="43" cy="52" r="2.5" fill="#1a1a2e"/>
+        <circle cx="57" cy="52" r="2.5" fill="#1a1a2e"/>
+        <path d="M 43 60 Q 50 65 57 60" fill="none" stroke="#1a1a2e" stroke-width="2"/>
+      </svg>
+      <div class="name">L2 幼苗</div>
+    </div>
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="55" r="32" fill="#e63946" stroke="#1a1a2e" stroke-width="3"/>
+        <path d="M 40 22 Q 45 12 50 16 Q 55 12 60 22 L 55 30 L 45 30 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+        <circle cx="40" cy="50" r="3" fill="#1a1a2e"/>
+        <circle cx="60" cy="50" r="3" fill="#1a1a2e"/>
+        <path d="M 38 65 Q 50 72 62 65" fill="none" stroke="#1a1a2e" stroke-width="2.5"/>
+      </svg>
+      <div class="name">L3 成熟</div>
+    </div>
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="55" r="42" fill="none" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>
+        <circle cx="50" cy="55" r="35" fill="#ff6b6b" stroke="#1a1a2e" stroke-width="3"/>
+        <path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 56 30 L 44 30 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+        <circle cx="39" cy="50" r="3.5" fill="#1a1a2e"/>
+        <circle cx="61" cy="50" r="3.5" fill="#1a1a2e"/>
+        <path d="M 37 62 Q 50 70 63 62" fill="none" stroke="#1a1a2e" stroke-width="2.5"/>
+      </svg>
+      <div class="name" style="color: var(--color-warning-500);">L4 发光体</div>
+    </div>
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="55" r="45" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 2" opacity="0.8"/>
+        <circle cx="50" cy="55" r="35" fill="#ff6b6b" stroke="#1a1a2e" stroke-width="3"/>
+        <path d="M 35 12 L 40 25 L 30 22 Z M 50 8 L 53 22 L 47 22 Z M 65 12 L 60 25 L 70 22 Z" fill="#ffd166" stroke="#1a1a2e" stroke-width="1.5"/>
+        <path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 56 30 L 44 30 Z" fill="#06d6a0" stroke="#1a1a2e" stroke-width="2"/>
+        <circle cx="39" cy="50" r="3.5" fill="#1a1a2e"/>
+        <circle cx="61" cy="50" r="3.5" fill="#1a1a2e"/>
+        <path d="M 37 60 Q 50 68 63 60" fill="none" stroke="#1a1a2e" stroke-width="2.5"/>
+      </svg>
+      <div class="name" style="color: var(--color-warning-500);">L5 传说体</div>
+    </div>
+    <div class="tomato-showcase-item">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="55" r="35" fill="#6a0572" stroke="#1a1a2e" stroke-width="3"/>
+        <path d="M 40 20 Q 45 10 50 15 Q 55 10 60 20 L 55 30 L 45 30 Z" fill="#3d0240" stroke="#1a1a2e" stroke-width="2"/>
+        <path d="M 35 45 L 42 52 L 35 58 Z" fill="#ff006e"/>
+        <path d="M 65 45 L 58 52 L 65 58 Z" fill="#ff006e"/>
+        <path d="M 38 65 Q 50 58 62 65" fill="none" stroke="#1a1a2e" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <div class="name" style="color: #c77dff;">邪恶化</div>
+    </div>
+  </div>
+
+  <h3>Props</h3>
+  <table>
+    <thead><tr><th>属性</th><th>类型</th><th>默认</th><th>必填</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>level</code></td><td><code>1 | 2 | 3 | 4 | 5</code></td><td><code>1</code></td><td>否</td><td>进化等级</td></tr>
+      <tr><td><code>isEvil</code></td><td><code>boolean</code></td><td><code>false</code></td><td>否</td><td>是否邪恶化（覆盖 level 的视觉）</td></tr>
+      <tr><td><code>mood</code></td><td><code>'neutral' | 'happy' | 'determined' | 'worried' | 'evil'</code></td><td><code>'neutral'</code></td><td>否</td><td>表情情绪，影响眼睛和嘴巴的 SVG path</td></tr>
+      <tr><td><code>size</code></td><td><code>number</code></td><td><code>80</code></td><td>否</td><td>渲染尺寸（px），SVG viewBox 保持 100x100</td></tr>
+      <tr><td><code>animated</code></td><td><code>boolean</code></td><td><code>true</code></td><td>否</td><td>是否启用呼吸/漂浮动画</td></tr>
+      <tr><td><code>glowIntensity</code></td><td><code>0 | 1 | 2</code></td><td><code>0</code></td><td>否</td><td>发光强度：0=无 / 1=普通光晕 / 2=传说金光</td></tr>
+    </tbody>
+  </table>
+
+  <h3>表情路径规范</h3>
+  <p>番茄角色的表情通过 SVG path 的 <code>d</code> 属性切换实现。以下是标准表情的 path 定义：</p>
+
+  <table>
+    <thead><tr><th>表情</th><th>眼睛 path</th><th>嘴巴 path</th><th>触发场景</th></tr></thead>
+    <tbody>
+      <tr><td>neutral</td><td><code>circle cx=40 cy=50 r=3</code></td><td><code>M 38 65 Q 50 68 62 65</code></td><td>默认工作中</td></tr>
+      <tr><td>happy</td><td><code>circle cx=40 cy=50 r=3 + circle cx=60 cy=50 r=3</code></td><td><code>M 38 65 Q 50 72 62 65</code></td><td>完成周期、积累储备</td></tr>
+      <tr><td>determined</td><td>竖线眼 <code>M 40 47 L 40 53</code></td><td><code>M 38 62 L 62 62</code></td><td>连续工作中、波峰期</td></tr>
+      <tr><td>worried</td><td>下倾椭圆眼</td><td><code>M 38 68 Q 50 62 62 68</code></td><td>宽限期倒计时</td></tr>
+      <tr><td>evil</td><td>三角眼 <code>M 35 45 L 42 52 L 35 58 Z</code></td><td><code>M 38 65 Q 50 58 62 65</code>（倒笑）</td><td>爆炸触发后</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 4.3 按钮 -->
+  <div class="subsection-title" id="comp-button">按钮组件 (Button)</div>
+
+  <div class="component-demo">
+    <button class="demo-btn primary">继续工作</button>
+    <button class="demo-btn secondary">开启休息</button>
+    <button class="demo-btn ghost">跳过</button>
+    <button class="demo-btn danger">清除邪番茄</button>
+  </div>
+
+  <h3>Props</h3>
+  <table>
+    <thead><tr><th>属性</th><th>类型</th><th>默认</th><th>必填</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>variant</code></td><td><code>'primary' | 'secondary' | 'ghost' | 'danger'</code></td><td><code>'primary'</code></td><td>否</td><td>视觉变体</td></tr>
+      <tr><td><code>size</code></td><td><code>'sm' | 'md' | 'lg'</code></td><td><code>'md'</code></td><td>否</td><td>尺寸</td></tr>
+      <tr><td><code>disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>否</td><td>禁用态</td></tr>
+      <tr><td><code>loading</code></td><td><code>boolean</code></td><td><code>false</code></td><td>否</td><td>加载态，显示旋转番茄</td></tr>
+      <tr><td><code>onClick</code></td><td><code>(e: MouseEvent) => void</code></td><td>—</td><td>否</td><td>点击回调</td></tr>
+      <tr><td><code>children</code></td><td><code>ReactNode</code></td><td>—</td><td>是</td><td>按钮内容</td></tr>
+    </tbody>
+  </table>
+
+  <h3>变体 — 令牌使用</h3>
+  <table>
+    <thead><tr><th>变体</th><th>背景</th><th>文字</th><th>边框</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td><code>primary</code></td><td><code>color-brand</code></td><td><code>color-text-inverse</code></td><td><code>color-bg-page</code> (3px)</td><td>主要操作：继续工作、开始计时</td></tr>
+      <tr><td><code>secondary</code></td><td><code>color-bg-surface</code></td><td><code>color-text-primary</code></td><td><code>color-border-light</code> (2px)</td><td>次要操作：开启休息、设置</td></tr>
+      <tr><td><code>ghost</code></td><td>transparent</td><td><code>color-brand</code></td><td>transparent</td><td>三级操作：跳过、取消</td></tr>
+      <tr><td><code>danger</code></td><td><code>color-feedback-error</code></td><td><code>color-text-inverse</code></td><td><code>color-bg-page</code> (3px)</td><td>危险操作：清除邪番茄、重置</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Do / Don't</h3>
+  <ul>
+    <li><strong>Do</strong> 每个视觉区域只使用一个 <code>primary</code> 按钮作为最强引导</li>
+    <li><strong>Don't</strong> 不要将 <code>danger</code> 用于非破坏性操作</li>
+    <li><strong>Don't</strong> 不要在同一按钮组中并列两个 <code>primary</code>，用 <code>primary</code> + <code>secondary</code> 建立层级</li>
+    <li><strong>Do</strong> 异步操作搭配 <code>loading</code> 态，给即时反馈</li>
+  </ul>
+
+  <!-- 4.4 状态标签 -->
+  <div class="subsection-title" id="comp-tag">状态标签 (StatusTag)</div>
+
+  <div class="component-demo">
+    <span class="demo-tag success">休息中</span>
+    <span class="demo-tag warning">宽限期</span>
+    <span class="demo-tag error">已爆炸</span>
+  </div>
+
+  <table>
+    <thead><tr><th>属性</th><th>类型</th><th>默认</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>variant</code></td><td><code>'success' | 'warning' | 'error' | 'neutral'</code></td><td><code>'neutral'</code></td><td>语义变体</td></tr>
+      <tr><td><code>children</code></td><td><code>ReactNode</code></td><td>—</td><td>标签文字</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- 5. 图标系统 -->
+<div class="section" id="icons">
+  <h2 class="section-title"><span class="num">5</span>图标系统</h2>
+
+  <p>图标遵循卡通线条风格：粗线条、圆头端点、无填充色（继承 <code>currentColor</code>）。所有图标在 24x24 viewBox 上绘制，内容绘制在 4-20 的安全区内。</p>
+
+  <table>
+    <thead><tr><th>图标名</th><th>类别</th><th>描述</th></tr></thead>
+    <tbody>
+      <tr><td><code>action-start</code></td><td>action</td><td>三角形播放图标，开始计时</td></tr>
+      <tr><td><code>action-pause</code></td><td>action</td><td>两竖线，暂停计时</td></tr>
+      <tr><td><code>action-skip</code></td><td>action</td><td>跳过箭头，跳过当前阶段</td></tr>
+      <tr><td><code>action-continue</code></td><td>action</td><td>循环箭头，继续工作</td></tr>
+      <tr><td><code>action-rest</code></td><td>action</td><td>咖啡杯，开启休息</td></tr>
+      <tr><td><code>action-clear</code></td><td>action</td><td>扫帚，清除邪番茄</td></tr>
+      <tr><td><code>navigation-settings</code></td><td>navigation</td><td>齿轮，打开设置</td></tr>
+      <tr><td><code>navigation-close</code></td><td>navigation</td><td>X，关闭面板</td></tr>
+      <tr><td><code>navigation-minimize</code></td><td>navigation</td><td>下箭头入框，最小化悬浮窗</td></tr>
+      <tr><td><code>status-evil</code></td><td>status</td><td>邪眼三角，爆炸状态</td></tr>
+      <tr><td><code>status-glow</code></td><td>status</td><td>光芒线，发光体状态</td></tr>
+      <tr><td><code>status-peak</code></td><td>status</td><td>山峰，波峰时段标记</td></tr>
+    </tbody>
+  </table>
+
+  <table>
+    <thead><tr><th>属性</th><th>规范</th></tr></thead>
+    <tbody>
+      <tr><td>线条宽度</td><td>2px（≤16px 缩放时用 2.5px 保持可见性）</td></tr>
+      <tr><td>端点风格</td><td><code>stroke-linecap: round</code></td></tr>
+      <tr><td>连接风格</td><td><code>stroke-linejoin: round</code></td></tr>
+      <tr><td>填充</td><td>无填充（<code>fill: none</code>），仅描边</td></tr>
+      <tr><td>颜色</td><td>继承 <code>currentColor</code>，不在 SVG 中硬编码颜色</td></tr>
+      <tr><td>ViewBox</td><td>24x24，安全区 4-20</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- 6. 页面模板 -->
+<div class="section" id="templates">
+  <h2 class="section-title"><span class="num">6</span>页面模板</h2>
+
+  <h3>悬浮窗模式（常驻桌面）</h3>
+  <p>应用默认形态。一个 240x240 的圆形悬浮窗，可拖动到桌面任意位置。内部显示番茄角色 + 计时器 + 储备信息。右下角有最小化按钮。</p>
+
+  <table>
+    <thead><tr><th>区域</th><th>组件</th><th>令牌引用</th></tr></thead>
+    <tbody>
+      <tr><td>中心圆形</td><td><code>Timer</code></td><td><code>radius-full</code>, <code>shadow-lg</code>, <code>color-bg-elevated</code></td></tr>
+      <tr><td>番茄角色</td><td><code>TomatoCharacter</code></td><td>size=48, 居中于计时器上方</td></tr>
+      <tr><td>储备指示</td><td>文字</td><td><code>font-size-xs</code>, <code>color-feedback-success</code></td></tr>
+      <tr><td>最小化按钮</td><td><code>Button[ghost][sm]</code></td><td>右上角，<code>navigation-minimize</code> 图标</td></tr>
+    </tbody>
+  </table>
+
+  <h3>展开面板模式（选择面板弹出）</h3>
+  <p>工作结束时从悬浮窗下方展开的面板，显示继续/休息选择。展开动画使用 <code>motion-easing-spring</code>。</p>
+
+  <h3>全屏模式（图鉴/统计）</h3>
+  <p>双击悬浮窗进入全屏。左侧导航 + 右侧内容区。展示番茄图鉴、波峰档案、墓园等数据视图。</p>
+
+  <h3>爆炸场景</h3>
+  <p>非独立页面，而是悬浮窗的覆盖层。爆炸时番茄角色占满悬浮窗并播放爆炸动画，邪番茄分裂后飞出悬浮窗占据桌面其他位置。</p>
+</div>
+
+<!-- 7. 深色模式 -->
+<div class="section" id="dark-mode">
+  <h2 class="section-title"><span class="num">7</span>主题与深色模式</h2>
+
+  <p>badbad_tomato 默认即为深色模式（暗灰基调是产品视觉的核心部分）。同时提供浅色模式作为可选项。</p>
+
+  <table>
+    <thead><tr><th>语义令牌</th><th>深色模式（默认）</th><th>浅色模式</th></tr></thead>
+    <tbody>
+      <tr><td><code>color-text-primary</code></td><td><code>color-neutral-700</code> (#e8e8e8)</td><td><code>color-neutral-50</code> (#1a1a2e)</td></tr>
+      <tr><td><code>color-text-secondary</code></td><td><code>color-neutral-600</code> (#a0a0b8)</td><td><code>color-neutral-200</code> (#0f3460)</td></tr>
+      <tr><td><code>color-bg-page</code></td><td><code>color-neutral-50</code> (#1a1a2e)</td><td><code>#f0f0f5</code></td></tr>
+      <tr><td><code>color-bg-surface</code></td><td><code>color-neutral-100</code> (#16213e)</td><td><code>#ffffff</code></td></tr>
+      <tr><td><code>color-bg-elevated</code></td><td><code>color-neutral-200</code> (#0f3460)</td><td><code>#e8e8f0</code></td></tr>
+      <tr><td><code>color-border-default</code></td><td><code>color-neutral-300</code> (#2a2a4a)</td><td><code>#d0d0e0</code></td></tr>
+      <tr><td><code>color-brand</code></td><td><code>color-tomato-500</code> (#e63946)</td><td><code>color-tomato-600</code> (#c1272d)</td></tr>
+      <tr><td><code>stroke-color</code></td><td><code>color-bg-page</code> (#1a1a2e)</td><td><code>#1a1a2e</code>（线条色不变）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="token-output">
+<span class="css-comment">/* 主题切换实现 */</span><br>
+<span class="css-prop">:root</span> {<br>
+&nbsp;&nbsp;<span class="css-comment">/* 深色模式（默认）*/</span><br>
+&nbsp;&nbsp;--color-text-primary: <span class="css-val">var</span>(--color-neutral-700);<br>
+&nbsp;&nbsp;--color-bg-page: <span class="css-val">var</span>(--color-neutral-50);<br>
+&nbsp;&nbsp;--color-bg-surface: <span class="css-val">var</span>(--color-neutral-100);<br>
+}<br>
+<br>
+<span class="css-prop">[data-theme='light']</span> {<br>
+&nbsp;&nbsp;--color-text-primary: <span class="css-val">var</span>(--color-neutral-50);<br>
+&nbsp;&nbsp;--color-bg-page: <span class="css-val">#f0f0f5</span>;<br>
+&nbsp;&nbsp;--color-bg-surface: <span class="css-val">#ffffff</span>;<br>
+&nbsp;&nbsp;--color-bg-elevated: <span class="css-val">#e8e8f0</span>;<br>
+}
+  </div>
+
+  <p style="margin-top: 32px; padding: 16px; background: var(--color-bg-subtle); border-radius: var(--radius-sm); font-size: 13px; color: var(--color-text-muted);">
+    注意：卡通线条风格在浅色模式下，线条颜色保持 #1a1a2e 不变——浅底深线是卡通线条风格的标准表现，切换主题不应改变这一核心视觉特征。
+  </p>
+</div>
+
+</main>
+
+<script>
+// 导航高亮
+const sections = document.querySelectorAll('.section');
+const navLinks = document.querySelectorAll('.sidebar nav a');
+
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(section => {
+    const sectionTop = section.offsetTop - 100;
+    if (window.scrollY >= sectionTop) {
+      current = section.id;
+    }
+  });
+  navLinks.forEach(link => {
+    link.style.color = '';
+    link.style.background = '';
+    if (link.getAttribute('href') === '#' + current) {
+      link.style.color = 'var(--color-brand-light)';
+      link.style.background = 'var(--color-bg-elevated)';
+    }
+  });
+});
+
+// 平滑滚动
+navLinks.forEach(link => {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(link.getAttribute('href'));
+    if (target) {
+      window.scrollTo({ top: target.offsetTop - 40, behavior: 'smooth' });
+    }
+  });
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "name": "badbad-tomato",
+  "productName": "badbad_tomato",
+  "version": "0.1.0",
+  "description": "为波峰状态切换体质设计的自适应番茄钟（桌面端）",
+  "main": "main/main.js",
+  "author": "seagull",
+  "appId": "com.seagull.badbad-tomato",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/engine.test.js",
+    "serve": "node test/serve.js",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "build": {
+    "appId": "com.seagull.badbad-tomato",
+    "productName": "badbad_tomato",
+    "directories": { "output": "dist" },
+    "files": [
+      "main/**/*",
+      "preload/**/*",
+      "renderer/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "badbad_tomato_${version}_portable.exe"
+    }
+  }
+}

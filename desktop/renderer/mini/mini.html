@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>badbad_tomato · mini</title>
+<link rel="stylesheet" href="../common/tokens.css">
+<style>
+  html, body { background: transparent; height: 100%; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .mini-wrap {
+    position: relative; width: 96px; text-align: center;
+    background: var(--card); border: 2.5px solid var(--stroke);
+    border-radius: 18px; padding: 8px 4px 10px;
+    box-shadow: var(--shadow-hard);
+    transition: transform 0.15s;
+  }
+  .mini-wrap:hover { transform: scale(1.05); }
+  .mini-wrap svg { overflow: visible; margin: 0 auto; }
+  .mini-time { font-family: var(--font-num); font-size: 15px; font-weight: 700; color: var(--text-1); margin-top: 2px; }
+  .mini-phase { font-size: 10px; color: var(--text-2); }
+  .evil-badge {
+    position: absolute; top: -7px; right: -4px; min-width: 18px; height: 18px;
+    border-radius: 999px; background: var(--danger); color: #fff;
+    font-size: 11px; line-height: 18px; text-align: center;
+    border: 2px solid var(--stroke);
+  }
+  body.eroded .mini-wrap { animation: erodeTilt 2.4s ease-in-out infinite; }
+</style>
+</head>
+<body>
+  <div class="mini-wrap" id="miniWrap"></div>
+  <script src="../common/tomato.js"></script>
+  <script src="../common/sound.js"></script>
+  <script src="../../main/engine.js"></script>
+  <script src="../../main/store.js"></script>
+  <script src="../common/mock.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const wrap = document.getElementById('miniWrap');
+    function fmtClock(ms) {
+      const sec = Math.max(0, Math.ceil(ms / 1000));
+      return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    }
+    const PHASE = { idle: '待命', work: '专注', paused: '暂停', choice: '选择', break: '休息', grace: '宽限', exploded: '爆炸' };
+    badbad.onState(s => {
+      window.BADBAD_STATE = s;
+      document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
+      document.body.classList.toggle('eroded', s.evilCount >= 3);
+      const mode = (s.phase === 'work') ? 'focus' : s.phase === 'exploded' ? 'exploded' : 'neutral';
+      wrap.innerHTML =
+        (s.evilCount > 0 ? '<div class="evil-badge">' + s.evilCount + '</div>' : '') +
+        TomatoSVG.getSVG({ level: s.level, mode, size: 64 }) +
+        '<div class="mini-time">' + (s.phase === 'exploded' ? '已爆炸' : fmtClock(s.remainingMs)) + '</div>' +
+        '<div class="mini-phase">' + (PHASE[s.phase] || '') + '</div>';
+    });
+    wrap.addEventListener('dblclick', () => badbad.action('restore-timer'));
+    wrap.addEventListener('click', () => badbad.action('restore-timer'));
+  })();
+  </script>
+</body>
+</html>

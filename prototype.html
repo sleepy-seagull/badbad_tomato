@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>badbad_tomato · 完整交互原型</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   设计令牌 — 遵循 ui-style-guide.html（深色默认 + 浅色可选）
+   ============================================================ */
+:root {
+  /* 视觉层 */
+  --tomato-300: #ff6b6b;
+  --tomato-500: #e63946;
+  --tomato-600: #c1272d;
+  --leaf-500: #06d6a0;
+  --leaf-700: #2d6a4f;
+  --evil-500: #6a0572;
+  --evil-400: #9d4edd;
+  --evil-light: #c77dff;
+  --evil-pink: #ff006e;
+  --warning-500: #ffd166;
+  --accent-500: #4cc9f0;
+
+  /* 语义层 — 深色默认 */
+  --bg-page: #1a1a2e;
+  --bg-surface: #16213e;
+  --bg-elevated: #0f3460;
+  --bg-subtle: #1f1f3d;
+  --text-primary: #e8e8e8;
+  --text-secondary: #a0a0b8;
+  --text-muted: #6c6c8a;
+  --border: #2a2a4a;
+  --border-light: #3a3a5a;
+  --stroke: #101022;
+  --hard-shadow: rgba(0, 0, 0, 0.4);
+
+  /* 字体 */
+  --font-display: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+  --font-body: 'Noto Sans SC', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* 动效 */
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="light"] {
+  --bg-page: #f0f0f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e8e8f0;
+  --bg-subtle: #f6f6fa;
+  --text-primary: #1a1a2e;
+  --text-secondary: #4a4a68;
+  --text-muted: #8a8aa8;
+  --border: #d8d8e8;
+  --border-light: #c2c2d8;
+  --stroke: #1a1a2e;
+  --hard-shadow: rgba(26, 26, 46, 0.18);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  overflow: hidden;
+  line-height: 1.6;
+}
+
+/* ============================================================
+   顶栏
+   ============================================================ */
+#topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  background: var(--bg-surface);
+  border-bottom: 3px solid var(--stroke);
+  z-index: 200;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand h1 { font-family: var(--font-display); font-size: 19px; font-weight: 400; letter-spacing: 1px; }
+.brand h1 em { font-style: normal; color: var(--tomato-500); }
+.brand .tagline { font-size: 11px; color: var(--text-muted); display: block; margin-top: -4px; }
+
+#phase-pill {
+  font-size: 12px;
+  padding: 3px 12px;
+  border: 2px solid var(--stroke);
+  border-radius: 99px;
+  background: var(--bg-elevated);
+  white-space: nowrap;
+}
+
+#demo-badge {
+  font-size: 11px;
+  padding: 3px 10px;
+  border: 2px dashed var(--warning-500);
+  border-radius: 99px;
+  color: var(--warning-500);
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-body);
+  white-space: nowrap;
+}
+#demo-badge:hover { background: rgba(255, 209, 102, 0.12); }
+
+.top-stats { display: flex; gap: 14px; margin-left: auto; font-size: 12px; color: var(--text-secondary); align-items: center; white-space: nowrap; }
+.top-stats b { font-family: var(--font-mono); color: var(--text-primary); }
+.top-stats .evil-num { color: var(--evil-light); }
+
+.icon-btn {
+  width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-bounce);
+}
+.icon-btn:hover { transform: translateY(-2px); }
+.icon-btn:active { transform: translateY(0) scale(0.95); }
+.icon-btn svg { width: 16px; height: 16px; }
+
+/* ============================================================
+   桌面区（模拟桌面端悬浮环境）
+   ============================================================ */
+#desktop {
+  position: fixed;
+  inset: 56px 0 0 0;
+  background-image: radial-gradient(var(--border) 1.2px, transparent 1.2px);
+  background-size: 26px 26px;
+  overflow: hidden;
+}
+
+#desktop-hint {
+  position: absolute;
+  bottom: 12px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1.5px dashed var(--border-light);
+  border-radius: 99px;
+  padding: 4px 16px;
+  white-space: nowrap;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ============================================================
+   悬浮计时窗
+   ============================================================ */
+#floater {
+  position: absolute;
+  width: 348px;
+  background: var(--bg-surface);
+  border: 3px solid var(--stroke);
+  border-radius: 20px;
+  box-shadow: 7px 7px 0 var(--hard-shadow);
+  z-index: 50;
+  user-select: none;
+  transition: transform 0.3s var(--ease-spring);
+}
+
+#floater-chrome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 2px dashed var(--border-light);
+  cursor: grab;
+}
+#floater-chrome:active { cursor: grabbing; }
+#floater-chrome .grip { color: var(--text-muted); display: flex; }
+#floater-chrome .grip svg { width: 14px; height: 14px; }
+#floater-chrome .chrome-title { font-size: 11px; color: var(--text-muted); flex: 1; }
+#floater-chrome .icon-btn { width: 26px; height: 26px; border-radius: 8px; }
+#floater-chrome .icon-btn svg { width: 12px; height: 12px; }
+
+#task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 4px;
+}
+#task-row svg { width: 15px; height: 15px; color: var(--text-muted); flex-shrink: 0; }
+#task-input {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+#task-input:focus { border-color: var(--tomato-500); }
+#task-input::placeholder { color: var(--text-muted); }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 16px 8px; }
+.task-chip {
+  font-size: 11px;
+  padding: 2px 10px;
+  border: 1.5px solid var(--border-light);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.task-chip:hover { border-color: var(--tomato-500); color: var(--tomato-300); }
+
+/* 计时圆盘 */
+#timer-zone {
+  position: relative;
+  width: 262px;
+  height: 262px;
+  margin: 8px auto 0;
+}
+
+#ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+#ring .ring-bg { fill: none; stroke: var(--bg-elevated); stroke-width: 11; }
+#ring .ring-fg {
+  fill: none;
+  stroke: var(--tomato-500);
+  stroke-width: 11;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s linear, stroke 0.4s;
+}
+
+#timer-zone.grace-pulse .ring-fg { animation: stroke-blink 0.8s ease-in-out infinite; }
+@keyframes stroke-blink {
+  0%, 100% { opacity: 1; stroke-width: 11; }
+  50% { opacity: 0.45; stroke-width: 14; }
+}
+
+#timer-center {
+  position: absolute;
+  inset: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+#tomato-char { width: 92px; height: 92px; }
+#tomato-char svg { width: 100%; height: 100%; overflow: visible; }
+#tomato-char.breathe { animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.02); }
+}
+#tomato-char.shake { animation: shake 0.5s ease-in-out; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-7px) rotate(-4deg); }
+  40% { transform: translateX(7px) rotate(4deg); }
+  60% { transform: translateX(-5px) rotate(-3deg); }
+  80% { transform: translateX(5px) rotate(3deg); }
+}
+
+#timer-time {
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+
+#phase-label { font-size: 12px; color: var(--text-secondary); text-align: center; }
+
+#reserve-chip {
+  margin-top: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--leaf-500);
+  background: rgba(6, 214, 160, 0.1);
+  border: 1.5px solid var(--leaf-500);
+  border-radius: 99px;
+  padding: 1px 10px;
+}
+#reserve-chip.empty { color: var(--text-muted); border-color: var(--border-light); background: transparent; }
+
+/* 控制按钮 */
+#timer-controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  padding: 16px 16px 8px;
+}
+
+.btn {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 20px;
+  border: 2.5px solid var(--stroke);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-bounce), box-shadow 0.15s, background 0.2s;
+  box-shadow: 3px 3px 0 var(--hard-shadow);
+  white-space: nowrap;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 5px 5px 0 var(--hard-shadow); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--hard-shadow); }
+
+.btn-primary { background: var(--tomato-500); color: #fff; }
+.btn-primary:hover { background: var(--tomato-600); }
+.btn-secondary { background: var(--bg-elevated); color: var(--text-primary); }
+.btn-ghost { background: transparent; color: var(--text-secondary); border-color: var(--border-light); box-shadow: none; }
+.btn-ghost:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+.btn-sm { font-size: 12px; padding: 5px 12px; border-width: 2px; border-radius: 9px; }
+.btn-danger { background: var(--evil-500); color: #fff; }
+
+/* 选择面板 */
+#choice-panel {
+  margin: 6px 14px 14px;
+  border: 2.5px dashed var(--tomato-500);
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(230, 57, 70, 0.06);
+  animation: pop-in 0.35s var(--ease-spring);
+}
+@keyframes pop-in {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.choice-head {
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--tomato-300);
+  margin-bottom: 8px;
+  text-align: center;
+}
+.choice-rows { font-size: 12.5px; color: var(--text-secondary); display: grid; gap: 4px; margin-bottom: 12px; }
+.choice-rows b { font-family: var(--font-mono); color: var(--text-primary); }
+.choice-rows .gain { color: var(--leaf-500); }
+.choice-buttons { display: flex; gap: 10px; justify-content: center; }
+
+/* ============================================================
+   最小化番茄
+   ============================================================ */
+#mini-floater {
+  position: absolute;
+  width: 68px; height: 68px;
+  border: 3px solid var(--stroke);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  box-shadow: 4px 4px 0 var(--hard-shadow);
+  cursor: pointer;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  animation: pop-in 0.3s var(--ease-spring);
+}
+#mini-floater svg { width: 46px; height: 46px; }
+#mini-floater .mini-time {
+  position: absolute;
+  bottom: -22px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ============================================================
+   侧边数据面板
+   ============================================================ */
+#panel {
+  position: absolute;
+  top: 16px; right: 16px; bottom: 16px;
+  width: 388px;
+  background: var(--bg-surface);
+  border: 3px solid var(--stroke);
+  border-radius: 20px;
+  box-shadow: 7px 7px 0 var(--hard-shadow);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  overflow: hidden;
+}
+
+#panel-tabs { display: flex; gap: 6px; padding: 12px 14px 10px; border-bottom: 2px dashed var(--border-light); }
+.tab-btn {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: 13px;
+  padding: 7px 0;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s var(--ease-bounce);
+}
+.tab-btn:hover { transform: translateY(-1px); color: var(--text-primary); }
+.tab-btn.active { background: var(--tomato-500); color: #fff; }
+
+.tab-body { flex: 1; overflow-y: auto; padding: 16px; }
+
+.tab-body::-webkit-scrollbar { width: 6px; }
+.tab-body::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+/* 今日 */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.stat-card {
+  border: 2px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  padding: 12px 14px;
+}
+.stat-val { font-family: var(--font-mono); font-size: 24px; font-weight: 700; line-height: 1.2; }
+.stat-val small { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 2px; }
+.stat-name { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.stat-card.evil .stat-val { color: var(--evil-light); }
+.stat-card.leaf .stat-val { color: var(--leaf-500); }
+
+.panel-block { margin-bottom: 18px; }
+.panel-block > h3 {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel-block > h3 svg { width: 15px; height: 15px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.row-gap { display: flex; gap: 6px; flex-wrap: wrap; }
+.hint { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+
+/* 历史列表 */
+.history-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  background: var(--bg-subtle);
+}
+.history-item .h-icon { width: 26px; height: 26px; flex-shrink: 0; }
+.history-item .h-icon svg { width: 100%; height: 100%; }
+.history-item .h-main { flex: 1; min-width: 0; }
+.history-item .h-task { color: var(--text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-item .h-meta { font-size: 11px; color: var(--text-muted); }
+.history-item .h-side { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); text-align: right; flex-shrink: 0; }
+.history-item.boom { border-color: var(--evil-500); background: rgba(106, 5, 114, 0.12); }
+.history-item .peak-badge {
+  font-size: 10px;
+  color: var(--warning-500);
+  border: 1px solid var(--warning-500);
+  border-radius: 99px;
+  padding: 0 6px;
+  margin-left: 4px;
+}
+.date-group { font-size: 11px; color: var(--text-muted); margin: 12px 0 6px; font-weight: 500; }
+
+.empty-state {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  padding: 26px 10px;
+  border: 2px dashed var(--border-light);
+  border-radius: 14px;
+}
+.empty-state svg { width: 40px; height: 40px; margin-bottom: 8px; opacity: 0.6; }
+
+/* 墓园 */
+.grave-title { color: var(--evil-light); }
+#graveyard { display: flex; flex-direction: column; gap: 6px; }
+
+/* 波峰图表 */
+#rhythm-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 130px;
+  padding: 10px 8px 0;
+  border: 2px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  margin-bottom: 8px;
+}
+.rhythm-bar {
+  flex: 1;
+  background: var(--tomato-500);
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+  position: relative;
+  transition: height 0.4s var(--ease-spring);
+}
+.rhythm-bar.peak { background: var(--warning-500); }
+.rhythm-bar.peak::after {
+  content: '';
+  position: absolute;
+  top: -8px; left: 50%;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid var(--warning-500);
+}
+#rhythm-hours {
+  display: flex;
+  gap: 3px;
+  padding: 3px 8px 0;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+#rhythm-hours span { flex: 1; text-align: left; }
+#rhythm-insight { font-size: 12.5px; color: var(--text-secondary); margin-top: 10px; line-height: 1.7; }
+#rhythm-insight b { color: var(--warning-500); }
+
+/* 设置 */
+.setting-row { margin-bottom: 16px; }
+.setting-row > label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+.setting-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip {
+  font-family: var(--font-body);
+  font-size: 12px;
+  padding: 5px 13px;
+  border: 2px solid var(--border-light);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.chip:hover { border-color: var(--tomato-500); }
+.chip.active { background: var(--tomato-500); border-color: var(--stroke); color: #fff; }
+.num-input {
+  width: 72px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  outline: none;
+}
+.num-input:focus { border-color: var(--tomato-500); }
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.toggle-row .t-label { font-size: 13px; }
+.toggle-row .t-desc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.switch {
+  width: 46px; height: 26px;
+  border: 2.5px solid var(--stroke);
+  border-radius: 99px;
+  background: var(--bg-elevated);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: all 0.2s var(--ease-bounce);
+}
+.switch[aria-checked="true"] { background: var(--leaf-500); }
+.switch[aria-checked="true"]::after { left: 22px; background: #fff; }
+
+/* ============================================================
+   邪番茄
+   ============================================================ */
+#evil-container { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+
+.evil-tomato {
+  position: absolute;
+  width: 62px; height: 62px;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: evil-pop 0.45s var(--ease-spring), evil-jiggle 0.9s ease-in-out 0.45s infinite alternate;
+}
+.evil-tomato svg { width: 100%; height: 100%; overflow: visible; }
+.evil-tomato .evil-speech {
+  position: absolute;
+  top: -24px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--evil-light);
+  background: var(--bg-surface);
+  border: 1.5px solid var(--evil-500);
+  border-radius: 8px;
+  padding: 1px 7px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.evil-tomato:hover .evil-speech { opacity: 1; }
+.evil-tomato.caught { animation: evil-caught 0.4s var(--ease-bounce); }
+
+@keyframes evil-pop {
+  0% { transform: scale(0) rotate(-90deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes evil-jiggle {
+  from { transform: rotate(-4deg) translateY(0); }
+  to { transform: rotate(4deg) translateY(-4px); }
+}
+@keyframes evil-caught {
+  0%, 100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(-12deg) scale(1.15); }
+  60% { transform: rotate(10deg) scale(0.95); }
+}
+
+/* UI 侵蚀效果（邪番茄 >= 3 只） */
+body.erosion #floater { transform: rotate(-1.2deg); }
+body.erosion #panel { transform: rotate(0.7deg); }
+body.erosion .tab-btn.active { transform: skewX(-4deg); }
+body.erosion .brand h1 { display: inline-block; transform: rotate(-1.5deg); }
+body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
+
+/* ============================================================
+   Toast 与飘字
+   ============================================================ */
+#toast-wrap {
+  position: fixed;
+  top: 70px; left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 300;
+  pointer-events: none;
+}
+.toast {
+  font-size: 13px;
+  background: var(--bg-surface);
+  border: 2.5px solid var(--stroke);
+  border-radius: 12px;
+  padding: 9px 18px;
+  box-shadow: 4px 4px 0 var(--hard-shadow);
+  animation: toast-in 0.3s var(--ease-spring);
+  max-width: 420px;
+}
+.toast.evil { border-color: var(--evil-500); color: var(--evil-light); }
+.toast.good { border-color: var(--leaf-500); color: var(--leaf-500); }
+.toast.warn { border-color: var(--warning-500); color: var(--warning-500); }
+.toast.out { animation: toast-out 0.3s var(--ease-smooth) forwards; }
+@keyframes toast-in { from { transform: translateY(-16px); opacity: 0; } }
+@keyframes toast-out { to { transform: translateY(-10px); opacity: 0; } }
+
+.float-text {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--leaf-500);
+  z-index: 120;
+  pointer-events: none;
+  animation: float-up 1.3s var(--ease-smooth) forwards;
+  text-shadow: 0 2px 0 var(--stroke);
+  white-space: nowrap;
+}
+@keyframes float-up {
+  0% { transform: translateY(0) scale(0.8); opacity: 0; }
+  15% { transform: translateY(-8px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-64px) scale(1); opacity: 0; }
+}
+
+/* ============================================================
+   响应式
+   ============================================================ */
+@media (max-width: 1120px) {
+  #panel {
+    left: 12px; right: 12px;
+    top: auto; bottom: 0;
+    width: auto;
+    height: 46vh;
+    border-radius: 20px 20px 0 0;
+    transform: translateY(calc(100% - 46px));
+    transition: transform 0.3s var(--ease-spring);
+    z-index: 80;
+  }
+  #panel.open { transform: translateY(0); }
+  .top-stats { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<header id="topbar">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="58" r="36" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-width="4"></circle>
+      <path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 56 30 L 44 30 Z" fill="var(--leaf-500)" stroke="var(--stroke)" stroke-width="3"></path>
+      <circle cx="38" cy="52" r="4" fill="var(--stroke)"></circle>
+      <circle cx="62" cy="52" r="4" fill="var(--stroke)"></circle>
+      <path d="M 36 68 Q 50 76 64 68" fill="none" stroke="var(--stroke)" stroke-width="3.5" stroke-linecap="round"></path>
+    </svg>
+    <div>
+      <h1><em>bad</em>bad_tomato</h1>
+      <span class="tagline">波峰体质番茄钟 · 交互原型</span>
+    </div>
+  </div>
+  <div id="phase-pill">待命</div>
+  <button id="demo-badge" title="演示加速：1 秒 = 1 分钟。点击切换真实速度。" hidden="">演示加速 ×60</button>
+  <div class="top-stats">
+    <span>等级 <b id="ts-level">L1</b></span>
+    <span>今日 <b id="ts-done">0</b> 番茄</span>
+    <span class="evil-num">邪番茄 <b id="ts-evil">0</b></span>
+  </div>
+  <button id="btn-theme" class="icon-btn" title="切换深色 / 浅色主题" aria-label="切换主题">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+  </button>
+  <button id="btn-panel" class="icon-btn" title="展开 / 收起数据面板" aria-label="数据面板">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path></svg>
+  </button>
+</header>
+
+<!-- ============ 桌面 ============ -->
+<main id="desktop">
+  <div id="evil-container"></div>
+
+  <!-- 悬浮计时窗 -->
+  <section id="floater" aria-label="番茄钟悬浮窗" style="left: 350px; top: 97px;">
+    <div id="floater-chrome">
+      <span class="grip" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg>
+      </span>
+      <span class="chrome-title">专注悬浮窗 · 可拖动</span>
+      <button id="btn-minimize" class="icon-btn" title="最小化" aria-label="最小化">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"></path></svg>
+      </button>
+    </div>
+
+    <div id="task-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7h.01M7 3v4M20.5 8.5c0 3-3.6 5.5-8.5 5.5S3.5 11.5 3.5 8.5 7.1 3 12 3s8.5 2.5 8.5 5.5z" transform="translate(0 3)"></path><path d="M12 14v4a3 3 0 0 1-3 3"></path></svg>
+      <input id="task-input" list="task-suggestions" placeholder="这轮做什么？如：写报告 / 刷题" maxlength="12" autocomplete="off">
+      <datalist id="task-suggestions"></datalist>
+    </div>
+    <div class="chip-row" id="recent-tasks"></div>
+
+    <div id="timer-zone">
+      <svg id="ring" viewBox="0 0 262 262" aria-hidden="true">
+        <circle class="ring-bg" cx="131" cy="131" r="118"></circle>
+        <circle class="ring-fg" id="ring-fg" cx="131" cy="131" r="118" style="stroke: var(--border-light); stroke-dasharray: 741.416; stroke-dashoffset: 0;"></circle>
+      </svg>
+      <div id="timer-center">
+        <div id="tomato-char" class="breathe" style="position: relative;"><svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="60" rx="14" ry="16" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-linejoin="round" stroke-width="3.5"></ellipse><circle cx="39" cy="51" r="3.2" fill="var(--stroke)"></circle><circle cx="61" cy="51" r="3.2" fill="var(--stroke)"></circle><path d="M 38 64 Q 50 69 62 64" fill="none" stroke="var(--stroke)" stroke-linecap="round" stroke-width="2.6"></path></svg></div>
+        <div id="timer-time">25:00</div>
+        <div id="phase-label">准备开始 · 空格键启动</div>
+        <div id="reserve-chip" class="empty">储备 0 分钟</div>
+      </div>
+    </div>
+
+    <div id="timer-controls">
+      <button id="btn-main" class="btn btn-primary">开始专注</button>
+      <button id="btn-pause" class="btn btn-secondary" hidden="">暂停</button>
+      <button id="btn-skip" class="btn btn-ghost" hidden="">结束本轮</button>
+    </div>
+
+    <div id="choice-panel" hidden="">
+      <div class="choice-head">本轮番茄完成！</div>
+      <div class="choice-rows">
+        <div>已连续工作 <b id="choice-worked">25</b> 分钟</div>
+        <div>储备池 <b id="choice-pool">0</b> 分钟 · 现在休息共 <b id="choice-break-len">10</b> 分钟</div>
+        <div class="gain">继续工作，每满一轮再积 <b id="choice-gain-next">+7.5</b> 分钟储备</div>
+      </div>
+      <div class="choice-buttons">
+        <button id="btn-continue" class="btn btn-primary">继续工作</button>
+        <button id="btn-break" class="btn btn-secondary">开启休息</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 最小化状态 -->
+  <button id="mini-floater" hidden="" title="点击恢复">
+    <span id="mini-tomato"><svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="60" rx="14" ry="16" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-linejoin="round" stroke-width="3.5"></ellipse><circle cx="39" cy="51" r="3.2" fill="var(--stroke)"></circle><circle cx="61" cy="51" r="3.2" fill="var(--stroke)"></circle><path d="M 38 64 Q 50 69 62 64" fill="none" stroke="var(--stroke)" stroke-linecap="round" stroke-width="2.6"></path></svg></span>
+    <span class="mini-time" id="mini-time">25:00</span>
+  </button>
+
+  <!-- 数据面板 -->
+  <aside id="panel">
+    <nav id="panel-tabs" aria-label="数据面板导航" style="position: relative;">
+      <button class="tab-btn active" data-tab="today">今日</button>
+      <button class="tab-btn" data-tab="collection">图鉴</button>
+      <button class="tab-btn" data-tab="rhythm">波峰</button>
+      <button class="tab-btn" data-tab="settings">设置</button>
+    </nav>
+
+    <!-- 今日 -->
+    <div class="tab-body" id="tab-today">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-val" id="stat-done">0</div><div class="stat-name">今日完成番茄</div></div>
+        <div class="stat-card"><div class="stat-val" id="stat-streak">0</div><div class="stat-name">连续完成</div></div>
+        <div class="stat-card"><div class="stat-val" id="stat-level">L1<small>种子</small></div><div class="stat-name">番茄形态</div></div>
+        <div class="stat-card leaf"><div class="stat-val" id="stat-reserve">0<small>分钟</small></div><div class="stat-name">休息储备池</div></div>
+      </div>
+      <div class="stat-card evil" style="margin-bottom:18px;">
+        <div class="row-between">
+          <div><div class="stat-val" id="stat-evil">0<small>只</small></div><div class="stat-name">盘踞的邪番茄</div></div>
+          <div style="width:52px;height:52px;" id="stat-evil-icon"><svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="16" ry="19" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-width="4"></ellipse><circle cx="44" cy="52" r="2.6" fill="var(--stroke)"></circle><circle cx="56" cy="52" r="2.6" fill="var(--stroke)"></circle></svg></div>
+        </div>
+      </div>
+      <div class="panel-block">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+          今日时间线
+        </h3>
+        <ul class="history-list" id="today-timeline"><div class="empty-state">今天还没有记录<br>完成第一个番茄钟吧</div></ul>
+      </div>
+    </div>
+
+    <!-- 图鉴 -->
+    <div class="tab-body" id="tab-collection" hidden="">
+      <div class="panel-block row-between">
+        <h3 style="margin-bottom:0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"></path><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20"></path></svg>
+          番茄图鉴
+        </h3>
+        <div class="row-gap">
+          <button id="btn-export-json" class="btn btn-ghost btn-sm">导出 JSON</button>
+          <button id="btn-export-csv" class="btn btn-ghost btn-sm">导出 CSV</button>
+        </div>
+      </div>
+      <ul class="history-list" id="collection-list"><div class="empty-state">图鉴空空如也<br>你的每一轮专注与爆炸都会记录在此</div></ul>
+
+      <div class="panel-block" style="margin-top:20px;">
+        <h3 class="grave-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 21v-9a4 4 0 0 1 8 0v9"></path><path d="M2 21h20"></path><path d="M12 6V4"></path></svg>
+          墓园 · 爆炸的番茄
+        </h3>
+        <div id="graveyard"><div class="empty-state">墓园一片安宁<br>保持住，别让番茄爆炸</div></div>
+      </div>
+    </div>
+
+    <!-- 波峰 -->
+    <div class="tab-body" id="tab-rhythm" hidden="">
+      <div class="panel-block">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20L9 11l4 5 7-11"></path><path d="M14 5h6v6"></path></svg>
+          波峰节律分布
+        </h3>
+        <p class="hint">统计近 7 天每次「继续工作」的发生时刻，识别你的高产时段。金色柱为波峰。</p>
+        <div id="rhythm-chart"></div>
+        <div id="rhythm-hours"></div>
+        <div id="rhythm-insight">还没有「继续工作」的记录。<br>每次在工作结束后选择继续，都会被记入节律分析；积累 7 天即可识别你的波峰时段。</div>
+      </div>
+      <div class="row-gap">
+        <button id="btn-demo-rhythm" class="btn btn-ghost btn-sm">载入演示数据</button>
+      </div>
+    </div>
+
+    <!-- 设置 -->
+    <div class="tab-body" id="tab-settings" hidden="">
+      <div class="setting-row">
+        <label>工作时长（基准）</label>
+        <div class="setting-chips" id="chips-work">
+          <button class="chip" data-val="15">15 分钟</button>
+          <button class="chip active" data-val="25">25 分钟</button>
+          <button class="chip" data-val="45">45 分钟</button>
+          <button class="chip" data-val="90">90 分钟</button>
+          <input type="number" class="num-input" id="input-work" min="5" max="180" placeholder="自定义">
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>基础休息时长</label>
+        <div class="setting-chips" id="chips-break">
+          <button class="chip" data-val="5">5 分钟</button>
+          <button class="chip active" data-val="10">10 分钟</button>
+          <button class="chip" data-val="15">15 分钟</button>
+          <input type="number" class="num-input" id="input-break" min="1" max="60" placeholder="自定义">
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>爆炸宽限期（休息结束后）</label>
+        <div class="setting-chips" id="chips-grace">
+          <button class="chip" data-val="15">15 秒</button>
+          <button class="chip active" data-val="30">30 秒</button>
+          <button class="chip" data-val="60">60 秒</button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div><div class="t-label">提示音效</div><div class="t-desc">完成、爆炸、升级等事件提示音</div></div>
+        <button class="switch" id="sw-sound" role="switch" aria-checked="true" aria-label="提示音效"></button>
+      </div>
+      <div class="toggle-row">
+        <div><div class="t-label">深色主题</div><div class="t-desc">暗灰基调是 badbad_tomato 的默认视觉</div></div>
+        <button class="switch" id="sw-theme" role="switch" aria-checked="false" aria-label="深色主题"></button>
+      </div>
+      <div class="toggle-row">
+        <div><div class="t-label">演示加速 ×60</div><div class="t-desc">1 秒 = 1 分钟，快速体验完整循环</div></div>
+        <button class="switch" id="sw-demo" role="switch" aria-checked="false" aria-label="演示加速"></button>
+      </div>
+      <div class="toggle-row">
+        <div><div class="t-label">免打扰模式</div><div class="t-desc">爆炸仍会记录，但邪番茄不再繁衍</div></div>
+        <button class="switch" id="sw-dnd" role="switch" aria-checked="false" aria-label="免打扰模式"></button>
+      </div>
+
+      <div class="panel-block" style="margin-top:18px;">
+        <h3>数据</h3>
+        <div class="row-gap">
+          <button id="btn-clear-data" class="btn btn-danger btn-sm">清空全部数据</button>
+        </div>
+        <p class="hint" style="margin-top:8px;">所有数据仅存储在浏览器本地（localStorage），用于模拟桌面端本地持久化。</p>
+      </div>
+    </div>
+  </aside>
+
+  <div id="desktop-hint">空格键 开始 / 暂停 · 拖动顶部把手移动悬浮窗 · 鼠标悬停邪番茄有惊喜</div>
+  <div id="toast-wrap" aria-live="polite"></div>
+</main>
+
+<script>
+'use strict';
+/* ============================================================
+   工具函数
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const RING_C = 2 * Math.PI * 118; // 进度环周长
+
+const fmtClock = sec => {
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+};
+const fmtMin = sec => { const m = sec / 60; return m >= 10 ? Math.round(m) : Math.round(m * 10) / 10; };
+const todayStr = (d = new Date()) =>
+  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hhmm = ts => {
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+};
+const dateLabel = ts => {
+  const d = new Date(ts), t = todayStr();
+  if (todayStr(d) === t) return '今天';
+  const y = new Date(Date.now() - 864e5);
+  if (todayStr(d) === todayStr(y)) return '昨天';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+};
+
+/* ============================================================
+   持久化数据（模拟桌面端本地存储）
+   ============================================================ */
+const LS_KEY = 'badbad_tomato_proto_v2';
+
+function freshData() {
+  return {
+    config: { work: 25, break: 10, grace: 30, sound: true, theme: 'dark', demo: true, dnd: false },
+    stats: { level: 1, consecutive: 0, reservePool: 0, reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+    daily: { date: todayStr(), completed: 0, exploded: 0 },
+    history: [],        // {type:'complete'|'explode', ts, minutes, task, level}
+    continueEvents: [], // {ts, minutes} —— 波峰节律数据源
+    recentTasks: [],
+    floaterPos: null,
+    wasExploded: false
+  };
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return Object.assign(freshData(), JSON.parse(raw));
+  } catch (e) { /* 存储不可用时使用内存数据 */ }
+  return freshData();
+}
+
+let Data = loadData();
+
+function saveData() {
+  Data.wasExploded = (State.phase === 'exploded');
+  try { localStorage.setItem(LS_KEY, JSON.stringify(Data)); } catch (e) { /* 忽略配额错误 */ }
+}
+
+/* ============================================================
+   运行时状态机
+   phase: idle | work | paused | choice | break | grace | exploded
+   ============================================================ */
+const State = {
+  phase: 'idle',
+  remaining: 25 * 60,   // 秒
+  total: 25 * 60,
+  sessionWorkSec: 0,    // 本次工作会话累计（跨「继续」）
+  sessionBanked: 0,     // 本会话已入池的储备（分钟）
+  taskLabel: '',
+  ticker: null,
+  graceTicker: null,
+  pauseTimer: null,
+  evilTimer: null,
+  reserveExpireTimer: null,
+  pauseCountdown: null
+};
+
+const LEVEL_NAMES = ['', '种子', '幼苗', '成熟', '发光体', '传说体'];
+
+/* ============================================================
+   番茄角色 SVG 系统（卡通线条：粗线 + 平涂 + 圆头）
+   ============================================================ */
+const TomatoSVG = {
+  // 各等级身体 —— 严格对齐 ui-style-guide.html「番茄角色」形态图
+  body(level) {
+    const S = 'stroke="var(--stroke)" stroke-linejoin="round"';
+    switch (level) {
+      case 1: // L1 种子
+        return '<ellipse cx="50" cy="60" rx="12" ry="14" fill="var(--tomato-500)" ' + S + ' stroke-width="2.5"/>';
+      case 2: // L2 幼苗
+        return '<circle cx="50" cy="55" r="25" fill="var(--tomato-500)" ' + S + ' stroke-width="2.5"/>' +
+               '<path d="M 45 28 L 48 18 L 52 28 Z" fill="var(--leaf-500)" ' + S + ' stroke-width="2"/>';
+      case 3: // L3 成熟
+        return '<circle cx="50" cy="55" r="32" fill="var(--tomato-500)" ' + S + ' stroke-width="3"/>' +
+               '<path d="M 40 22 Q 45 12 50 16 Q 55 12 60 22 L 55 30 L 45 30 Z" fill="var(--leaf-500)" ' + S + ' stroke-width="2"/>';
+      case 4: // L4 发光体：金色虚线光环 + 浅红身体
+        return '<circle cx="50" cy="55" r="42" fill="none" stroke="var(--warning-500)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>' +
+               '<circle cx="50" cy="55" r="35" fill="var(--tomato-300)" ' + S + ' stroke-width="3"/>' +
+               '<path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 56 30 L 44 30 Z" fill="var(--leaf-500)" ' + S + ' stroke-width="2"/>';
+      default: // L5 传说体：金色皇冠 + 虚线环
+        return '<circle cx="50" cy="55" r="45" fill="none" stroke="var(--warning-500)" stroke-width="2" stroke-dasharray="4 2" opacity="0.8"/>' +
+               '<path d="M 35 12 L 40 25 L 30 22 Z M 50 8 L 53 22 L 47 22 Z M 65 12 L 60 25 L 70 22 Z" fill="var(--warning-500)" ' + S + ' stroke-width="1.5"/>' +
+               '<circle cx="50" cy="55" r="35" fill="var(--tomato-300)" ' + S + ' stroke-width="3"/>' +
+               '<path d="M 38 20 Q 44 8 50 14 Q 56 8 62 20 L 56 30 L 44 30 Z" fill="var(--leaf-500)" ' + S + ' stroke-width="2"/>';
+    }
+  },
+
+  // 表情（neutral / happy / determined / worried / sleep / evil）
+  // 面部几何随等级缩放，与风格指南各形态图、表情路径规范对齐
+  face(mood, level = 3) {
+    const s = 'stroke="var(--stroke)" stroke-linecap="round"';
+    // 邪恶化表情只出现在邪恶化身体上，几何固定
+    if (mood === 'evil') {
+      return '<path d="M 35 45 L 42 52 L 35 58 Z" fill="var(--evil-pink)"/>' +
+             '<path d="M 65 45 L 58 52 L 65 58 Z" fill="var(--evil-pink)"/>' +
+             '<path d="M 38 65 Q 50 58 62 65" fill="none" ' + s + ' stroke-width="2.5"/>';
+    }
+    // 各等级面部基准：眼距 ex / 眼纵坐标 ey / 眼半径 er / 嘴纵坐标 my / 嘴宽 w
+    const P = {
+      1: { ex: 4,  ey: 56, er: 2,   my: 63, w: 5 },
+      2: { ex: 7,  ey: 52, er: 2.5, my: 60, w: 7 },
+      3: { ex: 10, ey: 50, er: 3,   my: 65, w: 12 },
+      4: { ex: 11, ey: 50, er: 3.5, my: 62, w: 13 },
+      5: { ex: 11, ey: 50, er: 3.5, my: 60, w: 13 },
+    }[Math.min(5, Math.max(1, level))];
+    const lx = 50 - P.ex, rx = 50 + P.ex;
+    const dots = '<circle cx="' + lx + '" cy="' + P.ey + '" r="' + P.er + '" fill="var(--stroke)"/>' +
+                 '<circle cx="' + rx + '" cy="' + P.ey + '" r="' + P.er + '" fill="var(--stroke)"/>';
+    const lines = '<path d="M ' + lx + ' ' + (P.ey - P.er) + ' L ' + lx + ' ' + (P.ey + P.er) +
+                  ' M ' + rx + ' ' + (P.ey - P.er) + ' L ' + rx + ' ' + (P.ey + P.er) +
+                  '" fill="none" ' + s + ' stroke-width="' + Math.max(2, P.er - 0.5) + '"/>';
+    const arcs = '<path d="M ' + (lx - P.er) + ' ' + P.ey + ' Q ' + lx + ' ' + (P.ey - P.er - 1.5) + ' ' + (lx + P.er) + ' ' + P.ey +
+                 ' M ' + (rx - P.er) + ' ' + P.ey + ' Q ' + rx + ' ' + (P.ey - P.er - 1.5) + ' ' + (rx + P.er) + ' ' + P.ey +
+                 '" fill="none" ' + s + ' stroke-width="2"/>';
+
+    switch (mood) {
+      case 'happy':
+        return dots +
+          '<path d="M ' + (50 - P.w) + ' ' + P.my + ' Q 50 ' + (P.my + P.w * 0.55) + ' ' + (50 + P.w) + ' ' + P.my + '" fill="none" ' + s + ' stroke-width="2.6"/>' +
+          (level >= 2
+            ? '<circle cx="' + (lx - P.er - 3.5) + '" cy="' + (P.ey + 6) + '" r="3" fill="var(--evil-pink)" opacity="0.45"/>' +
+              '<circle cx="' + (rx + P.er + 3.5) + '" cy="' + (P.ey + 6) + '" r="3" fill="var(--evil-pink)" opacity="0.45"/>'
+            : '');
+      case 'determined':
+        return lines +
+          '<path d="M ' + (50 - P.w) + ' ' + (P.my - 2) + ' L ' + (50 + P.w) + ' ' + (P.my - 2) + '" fill="none" ' + s + ' stroke-width="2.8"/>';
+      case 'worried':
+        return dots +
+          '<path d="M ' + (50 - P.w) + ' ' + (P.my + 2) + ' Q 50 ' + (P.my - 3) + ' ' + (50 + P.w) + ' ' + (P.my + 2) + '" fill="none" ' + s + ' stroke-width="2.4"/>' +
+          (level >= 2
+            ? '<path d="M ' + (rx + P.er + 5) + ' ' + (P.ey - 9) + ' q 4 4 0 8" fill="none" stroke="var(--accent-500)" stroke-width="2.2" stroke-linecap="round"/>'
+            : '');
+      case 'sleep':
+        return arcs +
+          '<path d="M 46 ' + (P.my - 1) + ' Q 50 ' + (P.my + 2) + ' 54 ' + (P.my - 1) + '" fill="none" ' + s + ' stroke-width="2.2"/>' +
+          '<text x="' + (rx + P.er + 4) + '" y="' + (P.ey - 6) + '" font-size="14" fill="var(--accent-500)" style="font-family:var(--font-mono)">z</text>';
+      default: // neutral：种子无嘴（对齐风格指南形态图），其余浅笑
+        return dots + (level >= 2
+          ? '<path d="M ' + (50 - P.w) + ' ' + P.my + ' Q 50 ' + (P.my + P.w * 0.3) + ' ' + (50 + P.w) + ' ' + P.my + '" fill="none" ' + s + ' stroke-width="2.6"/>'
+          : '');
+    }
+  },
+
+  // 邪恶化身体 —— 对齐风格指南「邪恶化」形态图
+  evilBody() {
+    const S = 'stroke="var(--stroke)" stroke-linejoin="round"';
+    return '<circle cx="50" cy="55" r="35" fill="var(--evil-500)" ' + S + ' stroke-width="3"/>' +
+           '<path d="M 40 20 Q 45 10 50 15 Q 55 10 60 20 L 55 30 L 45 30 Z" fill="#3d0240" ' + S + ' stroke-width="2"/>';
+  },
+
+  // 被侵蚀标记（工作中有邪番茄未清）
+  erodedMark() {
+    return '<circle cx="78" cy="72" r="9" fill="var(--evil-500)" stroke="var(--stroke)" stroke-width="2"/>' +
+           '<circle cx="75" cy="71" r="1.6" fill="var(--evil-pink)"/><circle cx="81" cy="71" r="1.6" fill="var(--evil-pink)"/>';
+  },
+
+  // 生成完整角色
+  render({ level = 1, mood = 'neutral', evil = false, eroded = false } = {}) {
+    const body = evil ? this.evilBody() : this.body(level);
+    const face = this.face(evil ? 'evil' : mood, level);
+    const mark = (!evil && eroded) ? this.erodedMark() : '';
+    return '<svg viewBox="0 0 100 100" aria-hidden="true">' + body + face + mark + '</svg>';
+  },
+
+  // 小图标（图鉴 / 历史用）
+  mini(kind) {
+    if (kind === 'evil') {
+      return '<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="35" fill="var(--evil-500)" stroke="var(--stroke)" stroke-width="4"/>' +
+             '<path d="M 33 44 L 42 52 L 33 58 Z M 67 44 L 58 52 L 67 58 Z" fill="var(--evil-pink)"/>' +
+             '<path d="M 37 66 Q 50 58 63 66" fill="none" stroke="var(--stroke)" stroke-width="3.5" stroke-linecap="round"/></svg>';
+    }
+    if (kind === 'seed') {
+      return '<svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="16" ry="19" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-width="4"/>' +
+             '<circle cx="44" cy="52" r="2.6" fill="var(--stroke)"/><circle cx="56" cy="52" r="2.6" fill="var(--stroke)"/></svg>';
+    }
+    return '<svg viewBox="0 0 100 100"><circle cx="50" cy="57" r="33" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-width="4"/>' +
+           '<path d="M 39 26 Q 44 15 50 19 Q 56 15 61 26 L 56 32 L 44 32 Z" fill="var(--leaf-500)" stroke="var(--stroke)" stroke-width="3"/>' +
+           '<circle cx="40" cy="53" r="3" fill="var(--stroke)"/><circle cx="60" cy="53" r="3" fill="var(--stroke)"/>' +
+           '<path d="M 38 65 Q 50 71 62 65" fill="none" stroke="var(--stroke)" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  }
+};
+
+/* ============================================================
+   音效（Web Audio 合成，无外部文件）
+   ============================================================ */
+const Sound = {
+  ctx: null,
+  ensure() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+  beep(freq, duration, type, vol) {
+    if (!Data.config.sound) return;
+    try {
+      this.ensure();
+      const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(); osc.stop(this.ctx.currentTime + duration);
+    } catch (e) { /* 音频不可用则静默 */ }
+  },
+  workDone()    { this.beep(880, 0.2, 'sine', 0.25); setTimeout(() => this.beep(1100, 0.25, 'sine', 0.25), 200); },
+  breakDone()   { this.beep(660, 0.2, 'triangle', 0.2); setTimeout(() => this.beep(550, 0.25, 'triangle', 0.2), 200); },
+  explode()     { this.beep(150, 0.5, 'sawtooth', 0.3); setTimeout(() => this.beep(80, 0.4, 'square', 0.2), 120); },
+  levelUp()     { [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => this.beep(f, 0.15, 'sine', 0.2), i * 80)); },
+  reserveGain() { this.beep(990, 0.12, 'sine', 0.18); },
+  evilSpawn()   { this.beep(220, 0.15, 'square', 0.12); }
+};
+
+/* ============================================================
+   Toast 与飘字
+   ============================================================ */
+function toast(msg, kind = '', dur = 2600) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('toast-wrap').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, dur);
+}
+
+function floatText(text, anchor = 'timer') {
+  const zone = $('timer-zone');
+  const el = document.createElement('div');
+  el.className = 'float-text';
+  el.textContent = text;
+  const r = zone.getBoundingClientRect();
+  const d = $('desktop').getBoundingClientRect();
+  el.style.left = (r.left - d.left + r.width / 2 - 60) + 'px';
+  el.style.top = (r.top - d.top + 40) + 'px';
+  $('desktop').appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+}
+
+/* ============================================================
+   番茄角色与计时渲染
+   ============================================================ */
+function currentMood() {
+  switch (State.phase) {
+    case 'idle': return 'neutral';
+    case 'work': return Data.stats.evilCount > 0 ? 'worried' : 'determined';
+    case 'paused': return 'worried';
+    case 'choice': return 'happy';
+    case 'break': return 'sleep';
+    case 'grace': return 'worried';
+    case 'exploded': return 'evil';
+    default: return 'neutral';
+  }
+}
+
+function updateTomato(withShake) {
+  const el = $('tomato-char');
+  const evil = State.phase === 'exploded';
+  el.innerHTML = TomatoSVG.render({
+    level: Data.stats.level,
+    mood: currentMood(),
+    evil,
+    eroded: Data.stats.evilCount > 0
+  });
+  el.classList.toggle('breathe', !evil);
+  if (withShake) {
+    el.classList.remove('shake');
+    void el.offsetWidth; // 重置动画
+    el.classList.add('shake');
+  }
+  $('mini-tomato').innerHTML = TomatoSVG.render({
+    level: Data.stats.level, mood: 'neutral', evil, eroded: Data.stats.evilCount > 0
+  });
+  $('stat-evil-icon').innerHTML = Data.stats.evilCount > 0 ? TomatoSVG.mini('evil') : TomatoSVG.mini('seed');
+}
+
+function ringColor() {
+  switch (State.phase) {
+    case 'work': return 'var(--tomato-500)';
+    case 'break': return 'var(--leaf-500)';
+    case 'grace': return 'var(--warning-500)';
+    case 'exploded': return 'var(--evil-500)';
+    default: return 'var(--border-light)';
+  }
+}
+
+function updateTimerDisplay() {
+  $('timer-time').textContent = fmtClock(State.remaining);
+  $('mini-time').textContent = fmtClock(State.remaining);
+  const fg = $('ring-fg');
+  fg.style.stroke = ringColor();
+  const pct = State.total > 0 ? Math.max(0, State.remaining / State.total) : 0;
+  fg.style.strokeDasharray = RING_C;
+  fg.style.strokeDashoffset = RING_C * (1 - pct);
+}
+
+function updatePhaseUI() {
+  const pill = $('phase-pill');
+  const label = $('phase-label');
+  const task = State.taskLabel || '未命名任务';
+  const map = {
+    idle:      ['待命', '准备开始 · 空格键启动'],
+    work:      ['专注中', '专注中 · ' + task],
+    paused:    ['已暂停', '已暂停 · 超时将自动失效'],
+    choice:    ['做个选择', '本轮完成 · 交给你决定'],
+    break:     ['休息中', '休息中 · 养精蓄锐'],
+    grace:     ['宽限期', '休息结束 · 即将爆炸！'],
+    exploded:  ['已爆炸', '番茄爆炸了 · 邪气弥漫']
+  };
+  const [p, l] = map[State.phase] || map.idle;
+  pill.textContent = p;
+  label.textContent = l;
+  pill.style.color = State.phase === 'exploded' ? 'var(--evil-light)' :
+                     State.phase === 'grace' ? 'var(--warning-500)' :
+                     State.phase === 'break' ? 'var(--leaf-500)' : '';
+
+  // 按钮可见性
+  const showMain = ['idle', 'grace', 'exploded', 'paused'].includes(State.phase);
+  $('btn-main').hidden = !showMain;
+  $('btn-pause').hidden = !(State.phase === 'work');
+  $('btn-skip').hidden = !(State.phase === 'work' || State.phase === 'break');
+  $('btn-main').textContent =
+    State.phase === 'grace' ? '开始工作' :
+    State.phase === 'exploded' ? '开始工作 · 驱散邪气' :
+    State.phase === 'paused' ? '继续专注' : '开始专注';
+  $('btn-skip').textContent = State.phase === 'break' ? '结束休息' : '结束本轮';
+  $('choice-panel').hidden = State.phase !== 'choice';
+  $('timer-zone').classList.toggle('grace-pulse', State.phase === 'grace');
+
+  // 任务输入锁定
+  const lockTask = ['work', 'paused', 'choice', 'break', 'grace'].includes(State.phase);
+  $('task-input').disabled = lockTask;
+}
+
+function updateReserveChip() {
+  const chip = $('reserve-chip');
+  const pool = Data.stats.reservePool;
+  if (pool > 0) {
+    chip.textContent = '储备 ' + pool + ' 分钟';
+    chip.classList.remove('empty');
+  } else {
+    chip.textContent = '储备 0 分钟';
+    chip.classList.add('empty');
+  }
+}
+
+function updateStatsUI() {
+  $('ts-level').textContent = 'L' + Data.stats.level;
+  $('ts-done').textContent = Data.daily.completed;
+  $('ts-evil').textContent = Data.stats.evilCount;
+  $('stat-done').textContent = Data.daily.completed;
+  $('stat-streak').textContent = Data.stats.consecutive;
+  $('stat-level').innerHTML = 'L' + Data.stats.level + '<small>' + LEVEL_NAMES[Data.stats.level] + '</small>';
+  $('stat-reserve').innerHTML = Data.stats.reservePool + '<small>分钟</small>';
+  $('stat-evil').innerHTML = Data.stats.evilCount + '<small>只</small>';
+  document.body.classList.toggle('erosion', Data.stats.evilCount >= 3);
+  updateReserveChip();
+}
+
+function updateAll(withShake) {
+  updatePhaseUI();
+  updateTimerDisplay();
+  updateTomato(withShake);
+  updateStatsUI();
+}
+
+/* ============================================================
+   计时引擎
+   ============================================================ */
+function stopTicker() {
+  if (State.ticker) { clearInterval(State.ticker); State.ticker = null; }
+}
+
+function startTicker() {
+  stopTicker();
+  State.ticker = setInterval(() => {
+    if (State.phase !== 'work' && State.phase !== 'break') return;
+    // 演示加速：1 秒真实时间 = 60 秒计时
+    State.remaining -= 0.25 * (Data.config.demo ? 60 : 1);
+    updateTimerDisplay();
+    if (State.remaining <= 0) {
+      stopTicker();
+      if (State.phase === 'work') onWorkSegmentEnd(true);
+      else onBreakComplete();
+    }
+  }, 250);
+}
+
+/* ============================================================
+   核心流程
+   ============================================================ */
+function checkDailyRollover() {
+  const t = todayStr();
+  if (Data.daily.date !== t) {
+    Data.daily = { date: t, completed: 0, exploded: 0 };
+  }
+}
+
+function startWork() {
+  checkDailyRollover();
+  State.taskLabel = $('task-input').value.trim();
+  if (State.taskLabel && !Data.recentTasks.includes(State.taskLabel)) {
+    Data.recentTasks.unshift(State.taskLabel);
+    Data.recentTasks = Data.recentTasks.slice(0, 6);
+    renderRecentTasks();
+  }
+  // 从爆炸/宽限状态回归时，停止繁衍
+  if (State.evilTimer) { clearInterval(State.evilTimer); State.evilTimer = null; }
+
+  State.phase = 'work';
+  State.total = Data.config.work * 60;
+  State.remaining = State.total;
+  if (State.sessionWorkSec === 0) State.sessionBanked = 0; // 新会话
+  startTicker();
+  updateAll();
+  saveData();
+  if (Data.stats.evilCount > 0) toast('带着 ' + Data.stats.evilCount + ' 只邪番茄作战，完成周期可驱散一只', 'warn');
+}
+
+function pauseWork() {
+  if (State.phase !== 'work') return;
+  State.phase = 'paused';
+  stopTicker();
+  const timeoutMs = Data.config.demo ? 20000 : 120000; // 暂停超时：演示 20 秒 / 真实 2 分钟
+  State.pauseTimer = setTimeout(failPaused, timeoutMs);
+  updateAll();
+  toast('已暂停 · ' + (Data.config.demo ? '20 秒' : '2 分钟') + '内未继续将自动失效', 'warn');
+}
+
+function resumeWork() {
+  if (State.phase !== 'paused') return;
+  clearTimeout(State.pauseTimer);
+  State.phase = 'work';
+  startTicker();
+  updateAll();
+}
+
+function failPaused() {
+  // 暂停超时：本轮失效，直接进入休息（不弹选择面板）
+  State.sessionWorkSec += Math.max(0, State.total - State.remaining);
+  bankSessionGain();
+  toast('暂停超时，本轮自动失效，进入休息', 'warn');
+  beginBreak(true);
+}
+
+/* 工作段结束（auto=计时自然完成；manual=手动结束本轮） */
+function onWorkSegmentEnd(auto) {
+  const segmentSec = Math.max(0, State.total - Math.max(0, State.remaining));
+  State.sessionWorkSec += segmentSec;
+
+  if (auto) {
+    // 完整周期：计数、驱邪、升级判定
+    checkDailyRollover();
+    Data.daily.completed++;
+    Data.stats.consecutive++;
+    if (Data.stats.evilCount > 0) clearOneEvil();
+    checkLevelUp();
+    Data.history.push({
+      type: 'complete', ts: Date.now(),
+      minutes: Math.round(Data.config.work), task: State.taskLabel, level: Data.stats.level
+    });
+    Sound.workDone();
+  } else {
+    toast('本轮手动结束 · 未满基准不计数', '');
+  }
+
+  bankSessionGain();
+  enterChoice();
+  saveData();
+}
+
+function enterChoice() {
+  State.phase = 'choice';
+  stopTicker();
+  const sessionMin = fmtMin(State.sessionWorkSec);
+  const gainNext = Math.round(Data.config.work * 0.3 * 10) / 10;
+  const breakLen = Data.config.break + Data.stats.reservePool;
+  $('choice-worked').textContent = sessionMin;
+  $('choice-pool').textContent = Data.stats.reservePool;
+  $('choice-break-len').textContent = breakLen;
+  $('choice-gain-next').textContent = '+' + gainNext;
+  updateAll(true);
+  renderHistoryUI();
+}
+
+/* 时间累计制核心：超出基准的部分按 1:0.3 入池 */
+function bankSessionGain() {
+  const sessionMin = State.sessionWorkSec / 60;
+  const eligible = Math.max(0, sessionMin - Data.config.work);
+  const target = Math.round(eligible * 0.3 * 10) / 10;
+  const newGain = Math.round((target - State.sessionBanked) * 10) / 10;
+  if (newGain <= 0) return;
+  const before = Data.stats.reservePool;
+  Data.stats.reservePool = Math.min(30, before + newGain);
+  State.sessionBanked = target;
+  const actual = Math.round((Data.stats.reservePool - before) * 10) / 10;
+  if (actual > 0) {
+    floatText('+' + actual + ' 分钟储备');
+    Sound.reserveGain();
+    scheduleReserveExpire();
+  }
+  if (Data.stats.reservePool >= 30) toast('储备池已满（30 分钟）', 'warn');
+}
+
+/* 储备过期：真实 24 小时 / 演示 2 分钟 */
+function scheduleReserveExpire() {
+  if (State.reserveExpireTimer) clearTimeout(State.reserveExpireTimer);
+  const ms = Data.config.demo ? 120000 : 24 * 3600000;
+  Data.stats.reserveExpireAt = Date.now() + ms;
+  State.reserveExpireTimer = setTimeout(() => {
+    if (Data.stats.reservePool > 0) {
+      Data.stats.reservePool = 0;
+      toast('休息储备已过期（鼓励当日积累当日使用）', 'warn');
+      updateStatsUI();
+      saveData();
+    }
+  }, ms);
+}
+
+function continueWork() {
+  if (State.phase !== 'choice') return;
+  // 记录「继续工作」事件 —— 波峰节律数据源
+  Data.continueEvents.push({ ts: Date.now(), minutes: Math.round(Data.config.work) });
+  Data.continueEvents = Data.continueEvents.slice(-500);
+  State.phase = 'work';
+  State.total = Data.config.work * 60;
+  State.remaining = State.total;
+  startTicker();
+  updateAll();
+  saveData();
+  renderRhythmUI();
+}
+
+function beginBreak(auto) {
+  const pool = Data.stats.reservePool;
+  const breakMin = Data.config.break + pool;
+  if (State.reserveExpireTimer) { clearTimeout(State.reserveExpireTimer); State.reserveExpireTimer = null; }
+  Data.stats.reservePool = 0;
+  State.sessionWorkSec = 0;
+  State.sessionBanked = 0;
+  State.phase = 'break';
+  State.total = breakMin * 60;
+  State.remaining = State.total;
+  startTicker();
+  updateAll();
+  saveData();
+  if (auto) toast('休息 ' + breakMin + ' 分钟（含储备 ' + pool + ' 分钟）', 'good');
+}
+
+function onBreakComplete() {
+  Sound.breakDone();
+  enterGrace();
+}
+
+function enterGrace() {
+  State.phase = 'grace';
+  State.total = Data.config.grace;
+  State.remaining = Data.config.grace;
+  updateAll(true);
+  toast('休息结束！' + Data.config.grace + ' 秒内开启下一轮，否则番茄将爆炸', 'warn', 4000);
+  State.graceTicker = setInterval(() => {
+    if (State.phase !== 'grace') { clearInterval(State.graceTicker); return; }
+    State.remaining -= 1;
+    updateTimerDisplay();
+    if (State.remaining <= 0) {
+      clearInterval(State.graceTicker);
+      triggerExplosion();
+    }
+  }, 1000);
+  saveData();
+}
+
+/* 爆炸惩罚：邪恶化 + 降级 + 繁衍 */
+function triggerExplosion() {
+  State.phase = 'exploded';
+  Data.stats.level = Math.max(1, Data.stats.level - 1);
+  Data.stats.consecutive = 0;
+  checkDailyRollover();
+  Data.daily.exploded++;
+  Data.history.push({ type: 'explode', ts: Date.now(), minutes: 0, task: State.taskLabel, level: Data.stats.level });
+  State.sessionWorkSec = 0;
+  State.sessionBanked = 0;
+  Sound.explode();
+  spawnEvil();
+  // 每隔 30 秒（真实时间）繁衍一只，上限 8 只；免打扰模式不繁衍
+  if (!Data.config.dnd) {
+    State.evilTimer = setInterval(spawnEvil, 30000);
+  }
+  toast('番茄爆炸了！邪番茄开始繁衍，完成周期才能驱散', 'evil', 4000);
+  updateAll(true);
+  renderHistoryUI();
+  saveData();
+}
+
+/* 邪番茄位置槽（屏幕边缘 12 个锚点） */
+const EVIL_SLOTS = [
+  { l: '5%',  t: '10%' }, { l: '82%', t: '6%'  }, { l: '42%', t: '4%'  },
+  { l: '3%',  t: '48%' }, { l: '88%', t: '44%' }, { l: '5%',  t: '82%' },
+  { l: '80%', t: '78%' }, { l: '40%', t: '88%' }, { l: '20%', t: '6%'  },
+  { l: '68%', t: '88%' }, { l: '90%', t: '14%' }, { l: '12%', t: '40%' }
+];
+
+function spawnEvil() {
+  if (Data.stats.evilCount >= 8) {
+    if (State.evilTimer) { clearInterval(State.evilTimer); State.evilTimer = null; }
+    return;
+  }
+  let free = EVIL_SLOTS.map((_, i) => i).filter(i => !Data.stats.evilSlots.includes(i));
+  let slot;
+  if (free.length > 0) {
+    slot = free[Math.floor(Math.random() * free.length)];
+  } else {
+    slot = Math.floor(Math.random() * EVIL_SLOTS.length); // 全满时随机叠位
+  }
+  Data.stats.evilSlots.push(slot);
+  Data.stats.evilCount++;
+  Sound.evilSpawn();
+  renderEvils();
+  updateStatsUI();
+  updateTomato();
+  saveData();
+}
+
+function clearOneEvil() {
+  if (Data.stats.evilCount <= 0) return;
+  Data.stats.evilSlots.pop();
+  Data.stats.evilCount--;
+  renderEvils();
+  updateStatsUI();
+  if (Data.stats.evilCount === 0) {
+    toast('邪番茄已全部驱散！', 'good');
+    if (State.evilTimer) { clearInterval(State.evilTimer); State.evilTimer = null; }
+  } else {
+    toast('驱散一只邪番茄，还剩 ' + Data.stats.evilCount + ' 只', 'good');
+  }
+}
+
+function renderEvils() {
+  const wrap = $('evil-container');
+  wrap.innerHTML = '';
+  Data.stats.evilSlots.forEach(slotIdx => {
+    const pos = EVIL_SLOTS[slotIdx % EVIL_SLOTS.length];
+    const el = document.createElement('div');
+    el.className = 'evil-tomato';
+    el.style.left = pos.l;
+    el.style.top = pos.t;
+    el.innerHTML = TomatoSVG.mini('evil') + '<span class="evil-speech">完成周期才能驱散我！</span>';
+    el.addEventListener('click', () => {
+      el.classList.remove('caught');
+      void el.offsetWidth;
+      el.classList.add('caught');
+      Sound.evilSpawn();
+    });
+    wrap.appendChild(el);
+  });
+}
+
+/* 番茄进化：连续 2→L2、3→L3、5→L4；单日 8 番茄且零爆炸 → L5 */
+function checkLevelUp() {
+  const c = Data.stats.consecutive;
+  let target = 1;
+  if (c >= 2) target = 2;
+  if (c >= 3) target = 3;
+  if (c >= 5) target = 4;
+  if (Data.daily.completed >= 8 && Data.daily.exploded === 0) target = 5;
+  if (target > Data.stats.level) {
+    Data.stats.level = target;
+    Sound.levelUp();
+    floatText('升级！L' + target + ' ' + LEVEL_NAMES[target]);
+    toast('番茄进化为「' + LEVEL_NAMES[target] + '」！', 'good');
+  }
+}
+
+/* ============================================================
+   图鉴 / 今日时间线 / 墓园
+   ============================================================ */
+function historyIcon(item) {
+  return item.type === 'explode' ? TomatoSVG.mini('evil') : TomatoSVG.mini('tomato');
+}
+
+function peakHoursSet() {
+  const evts = Data.continueEvents.filter(e => Date.now() - e.ts < 7 * 864e5);
+  const buckets = new Array(24).fill(0);
+  evts.forEach(e => buckets[new Date(e.ts).getHours()]++);
+  const mean = buckets.reduce((a, b) => a + b, 0) / 24;
+  const peaks = [];
+  buckets.forEach((v, h) => { if (v > 0 && v >= mean * 1.5) peaks.push(h); });
+  return peaks;
+}
+
+function renderHistoryUI() {
+  // 今日时间线
+  const today = Data.history.filter(h => todayStr(new Date(h.ts)) === todayStr());
+  const tl = $('today-timeline');
+  if (today.length === 0) {
+    tl.innerHTML = '<div class="empty-state">今天还没有记录<br>完成第一个番茄钟吧</div>';
+  } else {
+    tl.innerHTML = today.slice(-8).reverse().map(h =>
+      '<li class="history-item' + (h.type === 'explode' ? ' boom' : '') + '">' +
+      '<span class="h-icon">' + historyIcon(h) + '</span>' +
+      '<span class="h-main"><span class="h-task">' + escapeHtml(h.task || '未命名任务') + '</span>' +
+      '<span class="h-meta">' + hhmm(h.ts) + (h.type === 'complete' ? ' · ' + h.minutes + ' 分钟' : ' · 爆炸') + '</span></span>' +
+      '<span class="h-side">' + (h.type === 'complete' ? 'L' + h.level : '阵亡') + '</span></li>'
+    ).join('');
+  }
+
+  // 图鉴列表（近 60 条，按日分组）
+  const list = $('collection-list');
+  const items = Data.history.slice(-60).reverse();
+  if (items.length === 0) {
+    list.innerHTML = '<div class="empty-state">图鉴空空如也<br>你的每一轮专注与爆炸都会记录在此</div>';
+  } else {
+    const peaks = peakHoursSet();
+    let html = '', lastDate = '';
+    items.forEach(h => {
+      const d = dateLabel(h.ts);
+      if (d !== lastDate) { html += '<li class="date-group">' + d + '</li>'; lastDate = d; }
+      const inPeak = peaks.includes(new Date(h.ts).getHours());
+      html += '<li class="history-item' + (h.type === 'explode' ? ' boom' : '') + '">' +
+        '<span class="h-icon">' + historyIcon(h) + '</span>' +
+        '<span class="h-main"><span class="h-task">' + escapeHtml(h.task || '未命名任务') +
+        (inPeak ? '<span class="peak-badge">波峰</span>' : '') + '</span>' +
+        '<span class="h-meta">' + hhmm(h.ts) + (h.type === 'complete' ? ' · ' + h.minutes + ' 分钟' : ' · 休息超时爆炸') + '</span></span>' +
+        '<span class="h-side">' + (h.type === 'complete' ? 'L' + h.level : '降级') + '</span></li>';
+    });
+    list.innerHTML = html;
+  }
+
+  // 墓园
+  const booms = Data.history.filter(h => h.type === 'explode').slice(-30).reverse();
+  const grave = $('graveyard');
+  if (booms.length === 0) {
+    grave.innerHTML = '<div class="empty-state">墓园一片安宁<br>保持住，别让番茄爆炸</div>';
+  } else {
+    grave.innerHTML = booms.map(h =>
+      '<div class="history-item boom">' +
+      '<span class="h-icon">' + TomatoSVG.mini('evil') + '</span>' +
+      '<span class="h-main"><span class="h-task">' + escapeHtml(h.task || '未命名任务') + '</span>' +
+      '<span class="h-meta">' + dateLabel(h.ts) + ' ' + hhmm(h.ts) + ' 休息超时爆炸</span></span>' +
+      '<span class="h-side">降为 L' + h.level + '</span></div>'
+    ).join('');
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ============================================================
+   波峰节律图表
+   ============================================================ */
+function renderRhythmUI() {
+  const chart = $('rhythm-chart');
+  const hoursBar = $('rhythm-hours');
+  const insight = $('rhythm-insight');
+  const evts = Data.continueEvents.filter(e => Date.now() - e.ts < 7 * 864e5);
+
+  if (evts.length === 0) {
+    chart.innerHTML = '';
+    hoursBar.innerHTML = '';
+    insight.innerHTML = '还没有「继续工作」的记录。<br>每次在工作结束后选择继续，都会被记入节律分析；积累 7 天即可识别你的波峰时段。';
+    $('btn-demo-rhythm').hidden = false;
+    return;
+  }
+  $('btn-demo-rhythm').hidden = false;
+
+  const buckets = new Array(24).fill(0);
+  evts.forEach(e => buckets[new Date(e.ts).getHours()]++);
+  const max = Math.max(...buckets, 1);
+  const mean = buckets.reduce((a, b) => a + b, 0) / 24;
+
+  chart.innerHTML = buckets.map((v, h) => {
+    const pct = Math.round(v / max * 100);
+    const isPeak = v > 0 && v >= mean * 1.5;
+    return '<div class="rhythm-bar' + (isPeak ? ' peak' : '') + '" style="height:' + Math.max(pct, 2) + '%" title="' + h + '点 · ' + v + ' 次"></div>';
+  }).join('');
+
+  let hourLabels = '';
+  for (let h = 0; h < 24; h += 3) hourLabels += '<span>' + String(h).padStart(2, '0') + '</span>';
+  hoursBar.innerHTML = hourLabels;
+
+  // 合并相邻波峰小时为区间
+  const peakHours = [];
+  buckets.forEach((v, h) => { if (v > 0 && v >= mean * 1.5) peakHours.push(h); });
+  const ranges = [];
+  let start = null, prev = null;
+  peakHours.forEach(h => {
+    if (start === null) { start = h; }
+    else if (h !== prev + 1) { ranges.push([start, prev + 1]); start = h; }
+    prev = h;
+  });
+  if (start !== null) ranges.push([start, prev + 1]);
+
+  if (ranges.length > 0) {
+    insight.innerHTML = '你的波峰时段：<b>' +
+      ranges.map(r => r[0] + ':00-' + r[1] + ':00').join('、') +
+      '</b><br>这些时段你更常选择继续深耕——把硬任务安排在这里。';
+  } else {
+    insight.innerHTML = '数据积累中（' + evts.length + ' 次记录），暂未识别出明显波峰。';
+  }
+}
+
+/* 演示数据：模拟 7 天典型节律（上午 9-11、下午 15-17 高频） */
+function loadDemoRhythm() {
+  const weights = { 8: 1, 9: 3, 10: 4, 11: 3, 13: 1, 14: 2, 15: 4, 16: 3, 17: 1, 19: 1, 20: 2, 21: 2, 22: 1 };
+  const now = Date.now();
+  for (let day = 6; day >= 0; day--) {
+    Object.keys(weights).forEach(hs => {
+      const h = Number(hs);
+      for (let n = 0; n < weights[h]; n++) {
+        if (Math.random() < 0.6) {
+          const ts = now - day * 864e5 - (h - new Date().getHours()) * 3600000 + (Math.random() - 0.5) * 1800000;
+          if (ts < now && ts > now - 7 * 864e5) {
+            Data.continueEvents.push({ ts, minutes: 25 });
+          }
+        }
+      }
+    });
+  }
+  Data.continueEvents = Data.continueEvents.slice(-500);
+  renderRhythmUI();
+  saveData();
+  toast('已载入 7 天演示数据 · 查看波峰分布', 'good');
+}
+
+/* ============================================================
+   导出
+   ============================================================ */
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function exportJSON() {
+  downloadFile('badbad_tomato_data.json', JSON.stringify(Data, null, 2), 'application/json');
+  toast('已导出 JSON', 'good');
+}
+
+function exportCSV() {
+  const rows = [['类型', '时间', '任务', '时长(分钟)', '等级']];
+  Data.history.forEach(h => rows.push([
+    h.type === 'complete' ? '完成' : '爆炸',
+    new Date(h.ts).toLocaleString('zh-CN'),
+    h.task || '', h.minutes, 'L' + h.level
+  ]));
+  const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+  downloadFile('badbad_tomato_history.csv', csv, 'text/csv');
+  toast('已导出 CSV', 'good');
+}
+
+/* ============================================================
+   悬浮窗拖拽 / 最小化
+   ============================================================ */
+function initDrag() {
+  const floater = $('floater');
+  const handle = $('floater-chrome');
+  let dragging = null;
+
+  handle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const rect = floater.getBoundingClientRect();
+    const desk = $('desktop').getBoundingClientRect();
+    dragging = {
+      dx: e.clientX - rect.left,
+      dy: e.clientY - rect.top,
+      deskL: desk.left, deskT: desk.top
+    };
+    handle.setPointerCapture(e.pointerId);
+  });
+
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const desk = $('desktop').getBoundingClientRect();
+    let x = e.clientX - dragging.dx - dragging.deskL;
+    let y = e.clientY - dragging.dy - dragging.deskT;
+    x = Math.max(4, Math.min(x, desk.width - floater.offsetWidth - 4));
+    y = Math.max(4, Math.min(y, desk.height - floater.offsetHeight - 4));
+    floater.style.left = x + 'px';
+    floater.style.top = y + 'px';
+    Data.floaterPos = { x, y };
+  });
+
+  handle.addEventListener('pointerup', () => {
+    if (dragging) { dragging = null; saveData(); }
+  });
+}
+
+function toggleMinimize() {
+  const floater = $('floater'), mini = $('mini-floater');
+  if (floater.hidden) {
+    floater.hidden = false;
+    mini.hidden = true;
+  } else {
+    // 最小化番茄停在悬浮窗右下角附近
+    const desk = $('desktop').getBoundingClientRect();
+    const rect = floater.getBoundingClientRect();
+    const x = Math.min(rect.right - desk.left - 70, desk.width - 76);
+    const y = Math.min(rect.bottom - desk.top - 70, desk.height - 96);
+    mini.style.left = Math.max(4, x) + 'px';
+    mini.style.top = Math.max(4, y) + 'px';
+    floater.hidden = true;
+    mini.hidden = false;
+  }
+}
+
+/* ============================================================
+   设置 / 主题 / 标签页
+   ============================================================ */
+function applyTheme() {
+  document.documentElement.dataset.theme = Data.config.theme;
+  $('sw-theme').setAttribute('aria-checked', Data.config.theme === 'dark');
+}
+
+function bindSwitch(id, getVal, setVal) {
+  const sw = $(id);
+  sw.setAttribute('aria-checked', String(getVal()));
+  sw.addEventListener('click', () => {
+    setVal(!getVal());
+    sw.setAttribute('aria-checked', String(getVal()));
+    saveData();
+  });
+}
+
+function bindChips(containerId, inputId, getVal, setVal) {
+  const box = $(containerId);
+  const input = inputId ? $(inputId) : null;
+  const sync = () => {
+    box.querySelectorAll('.chip').forEach(c =>
+      c.classList.toggle('active', Number(c.dataset.val) === getVal()));
+  };
+  box.querySelectorAll('.chip').forEach(c => {
+    c.addEventListener('click', () => {
+      setVal(Number(c.dataset.val));
+      sync();
+      if (input) input.value = '';
+      saveData();
+    });
+  });
+  if (input) {
+    input.addEventListener('change', () => {
+      const v = Number(input.value);
+      if (v > 0) { setVal(v); sync(); saveData(); }
+    });
+  }
+  sync();
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+  ['today', 'collection', 'rhythm', 'settings'].forEach(t =>
+    $('tab-' + t).hidden = (t !== name));
+  if (name === 'rhythm') renderRhythmUI();
+  if (name === 'collection' || name === 'today') renderHistoryUI();
+}
+
+function renderRecentTasks() {
+  const box = $('recent-tasks');
+  $('task-suggestions').innerHTML = Data.recentTasks.map(t => '<option value="' + escapeHtml(t) + '">').join('');
+  box.innerHTML = Data.recentTasks.slice(0, 4).map(t =>
+    '<button class="task-chip" data-task="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>').join('');
+  box.querySelectorAll('.task-chip').forEach(c => {
+    c.addEventListener('click', () => { $('task-input').value = c.dataset.task; });
+  });
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+function bindControls() {
+  $('btn-main').addEventListener('click', () => {
+    if (State.phase === 'paused') resumeWork();
+    else startWork();
+  });
+  $('btn-pause').addEventListener('click', () => {
+    if (State.phase === 'work') pauseWork();
+  });
+  $('btn-skip').addEventListener('click', () => {
+    if (State.phase === 'work' || State.phase === 'paused') {
+      if (State.pauseTimer) clearTimeout(State.pauseTimer);
+      State.phase = 'work'; // 统一按手动结束处理
+      onWorkSegmentEnd(false);
+    } else if (State.phase === 'break') {
+      stopTicker();
+      enterGrace();
+    }
+  });
+  $('btn-continue').addEventListener('click', continueWork);
+  $('btn-break').addEventListener('click', () => beginBreak(false));
+  $('btn-minimize').addEventListener('click', toggleMinimize);
+  $('mini-floater').addEventListener('click', toggleMinimize);
+
+  // 顶栏
+  $('btn-theme').addEventListener('click', () => {
+    Data.config.theme = Data.config.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+    saveData();
+  });
+  $('demo-badge').addEventListener('click', () => {
+    Data.config.demo = !Data.config.demo;
+    $('demo-badge').hidden = !Data.config.demo;
+    $('sw-demo').setAttribute('aria-checked', String(Data.config.demo));
+    saveData();
+    toast(Data.config.demo ? '演示加速已开启：1 秒 = 1 分钟' : '已切换为真实速度', 'good');
+  });
+  $('btn-panel').addEventListener('click', () => $('panel').classList.toggle('open'));
+
+  // 标签页
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  // 设置
+  bindChips('chips-work', 'input-work',
+    () => Data.config.work, v => {
+      Data.config.work = v;
+      if (State.phase === 'idle') { State.total = v * 60; State.remaining = v * 60; updateTimerDisplay(); }
+    });
+  bindChips('chips-break', 'input-break',
+    () => Data.config.break, v => { Data.config.break = v; });
+  bindChips('chips-grace', null,
+    () => Data.config.grace, v => { Data.config.grace = v; });
+
+  bindSwitch('sw-sound',
+    () => Data.config.sound,
+    v => { Data.config.sound = v; });
+  bindSwitch('sw-theme',
+    () => Data.config.theme === 'dark',
+    v => { Data.config.theme = v ? 'dark' : 'light'; applyTheme(); });
+  bindSwitch('sw-demo',
+    () => Data.config.demo,
+    v => { Data.config.demo = v; $('demo-badge').hidden = !v; });
+  bindSwitch('sw-dnd',
+    () => Data.config.dnd,
+    v => {
+      Data.config.dnd = v;
+      if (v && State.evilTimer) { clearInterval(State.evilTimer); State.evilTimer = null; }
+      toast(v ? '免打扰开启：爆炸仍记录，但不再繁衍' : '免打扰关闭', '');
+    });
+
+  // 数据
+  $('btn-export-json').addEventListener('click', exportJSON);
+  $('btn-export-csv').addEventListener('click', exportCSV);
+  $('btn-demo-rhythm').addEventListener('click', loadDemoRhythm);
+  $('btn-clear-data').addEventListener('click', () => {
+    if (confirm('确定清空全部本地数据？此操作不可恢复。')) {
+      localStorage.removeItem(LS_KEY);
+      location.reload();
+    }
+  });
+
+  // 空格键：开始 / 暂停
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space') return;
+    if (e.target.matches('input, textarea, button')) return;
+    e.preventDefault();
+    if (State.phase === 'work') pauseWork();
+    else if (State.phase === 'paused') resumeWork();
+    else if (['idle', 'grace', 'exploded'].includes(State.phase)) startWork();
+  });
+
+  // 关闭前保存
+  window.addEventListener('beforeunload', saveData);
+}
+
+/* ============================================================
+   初始化
+   ============================================================ */
+function defaultFloaterPos() {
+  const desk = $('desktop').getBoundingClientRect();
+  const x = Math.max(24, Math.round((desk.width - 388 - 348) / 2));
+  const y = Math.max(16, Math.round((desk.height - 560) / 2));
+  return { x, y };
+}
+
+function init() {
+  checkDailyRollover();
+  applyTheme();
+  $('demo-badge').hidden = !Data.config.demo;
+
+  // 悬浮窗位置
+  const pos = Data.floaterPos || defaultFloaterPos();
+  $('floater').style.left = pos.x + 'px';
+  $('floater').style.top = pos.y + 'px';
+
+  // 窄屏显示面板开关
+  if (window.matchMedia('(max-width: 1120px)').matches) $('btn-panel').hidden = false;
+
+  // 恢复计时初值
+  State.total = Data.config.work * 60;
+  State.remaining = State.total;
+
+  // 恢复上次爆炸现场：邪番茄仍在，必须完成周期驱散
+  if (Data.wasExploded && Data.stats.evilCount > 0) {
+    State.phase = 'exploded';
+    renderEvils();
+    toast('上次爆炸的 ' + Data.stats.evilCount + ' 只邪番茄还在！完成周期驱散它们', 'evil', 4000);
+    if (!Data.config.dnd) {
+      State.evilTimer = setInterval(spawnEvil, 30000);
+    }
+  }
+
+  // 恢复未过期的储备
+  if (Data.stats.reservePool > 0 && Data.stats.reserveExpireAt > Date.now()) {
+    scheduleReserveExpire();
+  } else if (Data.stats.reservePool > 0) {
+    Data.stats.reservePool = 0; // 已过期
+  }
+
+  renderRecentTasks();
+  renderHistoryUI();
+  renderRhythmUI();
+  bindControls();
+  initDrag();
+  updateAll();
+
+  if (Data.config.demo) {
+    setTimeout(() => toast('演示加速已开启：1 秒 = 1 分钟，可完整体验「累计 → 休息 → 爆炸 → 驱散」循环', 'good', 4200), 600);
+  }
+}
+
+init();
+</script>
+
+
+</body></html>

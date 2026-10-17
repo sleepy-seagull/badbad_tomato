@@ -1,0 +1,315 @@
+/* ============================================================
+ * badbad_tomato 主进程：窗口管理 / 托盘 / 系统通知 / IPC 路由
+ * 窗口架构：
+ *   - timer   计时悬浮窗（无边框、置顶、可拖动、动态高度）
+ *   - mini    最小化小番茄窗（置顶小圆窗，点击恢复）
+ *   - overlay 邪番茄覆盖层（透明全屏、点击穿透、悬停可交互）
+ *   - panel   数据面板窗（无边框，今日/图鉴/波峰/设置）
+ * 计时引擎跑在主进程，关窗/最小化不中断计时。
+ * ============================================================ */
+'use strict';
+const { app, BrowserWindow, Tray, Menu, Notification, screen, dialog, ipcMain } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { NodeStore } = require('./store');
+const Engine = require('./engine');
+
+const APP_ID = 'com.seagull.badbad-tomato';
+const PRELOAD = path.join(__dirname, '..', 'preload', 'bridge.js');
+const R = p => 'file://' + path.join(__dirname, '..', 'renderer', p).replace(/\\/g, '/');
+
+// 计时窗初始尺寸：宽 372；实际高度由渲染层按内容上报（resize-timer-window）
+const TIMER_W = 372, TIMER_H = 470;
+
+let store, engine, tray;
+let timerWin, miniWin, overlayWin, panelWin;
+let overlayShown = false;
+let lastTooltip = '';
+let lastDnd = null;
+
+/* ---------- 窗口位置持久化（userData/window-state.json） ---------- */
+const winStatePath = () => path.join(app.getPath('userData'), 'window-state.json');
+let winState = {};
+function loadWinState() { try { winState = JSON.parse(fs.readFileSync(winStatePath(), 'utf8')) || {}; } catch (e) { winState = {}; } }
+function saveWinState() { try { fs.writeFileSync(winStatePath(), JSON.stringify(winState)); } catch (e) {} }
+function clampToScreen(win) {
+  try {
+    const b = win.getBounds();
+    const displays = screen.getAllDisplays();
+    const visible = displays.some(d => {
+      const a = d.workArea;
+      return b.x >= a.x - 8 && b.y >= a.y - 8 && b.x + b.width <= a.x + a.width + 8 && b.y + b.height <= a.y + a.height + 8;
+    });
+    if (visible) return;
+    const a = screen.getPrimaryDisplay().workArea;
+    win.setPosition(a.x + 80, a.y + 80);
+  } catch (e) {}
+}
+
+/* ---------- 状态广播 ---------- */
+function broadcast(channel, payload) {
+  [timerWin, miniWin, overlayWin, panelWin].forEach(w => {
+    if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+  });
+}
+
+const PHASE_LABEL = {
+  idle: '待命', work: '专注中', paused: '已暂停', choice: '做个选择',
+  break: '休息中', grace: '宽限期', exploded: '已爆炸'
+};
+function fmtClock(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+}
+
+function onEngineState(s) {
+  broadcast('badbad:state', s);
+
+  // 邪番茄覆盖层显隐
+  if (s.evilCount > 0) {
+    if (!overlayWin) createOverlay();
+    if (!overlayShown) { overlayShown = true; overlayWin.showInactive(); }
+  } else if (overlayShown) {
+    overlayShown = false;
+    overlayWin.setIgnoreMouseEvents(true, { forward: true });
+    overlayWin.hide();
+  }
+
+  // 托盘 tooltip（秒变化才更新）
+  const tip = 'badbad_tomato · ' + (PHASE_LABEL[s.phase] || s.phase) + ' ' + fmtClock(s.remainingMs) +
+    (s.evilCount > 0 ? ' · 邪番茄 ' + s.evilCount : '');
+  if (tray && tip !== lastTooltip) { lastTooltip = tip; tray.setToolTip(tip); }
+
+  // 托盘免打扰勾选态
+  if (s.config.dnd !== lastDnd) { lastDnd = s.config.dnd; rebuildTrayMenu(s); }
+}
+
+function onEngineUI(u) {
+  // toast / float / sound / shake 发给计时窗；音效同时给覆盖层（邪番茄出生音）
+  if (timerWin && !timerWin.isDestroyed()) timerWin.webContents.send('badbad:ui', u);
+  if (u.type === 'sound' && overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('badbad:ui', u);
+}
+
+function onEngineNotify(n) {
+  if (!Notification.isSupported()) return;
+  try {
+    const no = new Notification({ title: n.title, body: n.body, silent: true });
+    no.on('click', () => restoreTimer());
+    no.show();
+  } catch (e) { /* 通知失败不影响主流程 */ }
+}
+
+/* ---------- 窗口 ---------- */
+function createTimerWindow() {
+  const opts = {
+    width: TIMER_W, height: TIMER_H,
+    frame: false, transparent: true, resizable: false,
+    maximizable: false, fullscreenable: false, minimizable: false,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  };
+  if (winState.timer) { opts.x = winState.timer.x; opts.y = winState.timer.y; }
+  timerWin = new BrowserWindow(opts);
+  timerWin.loadURL(R('timer/timer.html'));
+  timerWin.on('moved', () => {
+    if (timerWin.isMinimized()) return;
+    const b = timerWin.getBounds();
+    winState.timer = { x: b.x, y: b.y };
+    saveWinState();
+  });
+  timerWin.on('close', e => {
+    if (!app.isQuitting) { e.preventDefault(); minimizeTimer(); }
+  });
+  clampToScreen(timerWin);
+}
+
+function createMiniWindow() {
+  miniWin = new BrowserWindow({
+    width: 116, height: 128,
+    frame: false, transparent: true, resizable: false,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
+  });
+  miniWin.loadURL(R('mini/mini.html'));
+  miniWin.setIgnoreMouseEvents(false);
+}
+
+function createOverlay() {
+  const disp = screen.getPrimaryDisplay();
+  const b = disp.bounds;
+  overlayWin = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width, height: b.height,
+    frame: false, transparent: true, resizable: false, movable: false,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
+  });
+  overlayWin.loadURL(R('overlay/overlay.html'));
+  overlayWin.setIgnoreMouseEvents(true, { forward: true });
+  overlayWin.on('close', e => { e.preventDefault(); overlayWin.hide(); overlayShown = false; });
+  screen.on('display-metrics-changed', () => {
+    if (!overlayWin || overlayWin.isDestroyed()) return;
+    const nb = screen.getPrimaryDisplay().bounds;
+    overlayWin.setBounds(nb);
+  });
+}
+
+function createPanelWindow() {
+  if (panelWin) { panelWin.show(); panelWin.focus(); return; }
+  const opts = {
+    width: 440, height: 720, minWidth: 380, minHeight: 560,
+    frame: false, transparent: true, resizable: true,
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  };
+  if (winState.panel) { opts.x = winState.panel.x; opts.y = winState.panel.y; }
+  panelWin = new BrowserWindow(opts);
+  panelWin.loadURL(R('panel/panel.html'));
+  panelWin.on('moved', () => {
+    const b = panelWin.getBounds();
+    winState.panel = { x: b.x, y: b.y };
+    saveWinState();
+  });
+  panelWin.on('close', e => {
+    if (!app.isQuitting) { e.preventDefault(); panelWin.hide(); }
+  });
+}
+
+function minimizeTimer() {
+  if (timerWin) timerWin.hide();
+  if (miniWin) miniWin.showInactive();
+}
+
+function restoreTimer() {
+  if (miniWin) miniWin.hide();
+  if (timerWin) { timerWin.show(); timerWin.focus(); }
+}
+
+function openPanel() { createPanelWindow(); if (panelWin) { panelWin.show(); panelWin.focus(); } }
+
+/* ---------- 托盘 ---------- */
+function rebuildTrayMenu(state) {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '显示计时窗', click: restoreTimer },
+    { label: '数据面板', click: openPanel },
+    { type: 'separator' },
+    { label: '免打扰模式（不繁衍邪番茄）', type: 'checkbox', checked: !!(state && state.config && state.config.dnd), click: mi => engine.setConfig('dnd', mi.checked) },
+    { type: 'separator' },
+    { label: '退出 badbad_tomato', click: () => app.quit() }
+  ]));
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, '..', 'assets', 'tray.png');
+  tray = new Tray(iconPath);
+  tray.setToolTip('badbad_tomato');
+  rebuildTrayMenu(null);
+  tray.on('click', restoreTimer);
+  tray.on('double-click', openPanel);
+}
+
+/* ---------- 导出 ---------- */
+function exportData(kind) {
+  const data = engine.getPanelData();
+  if (kind === 'json') {
+    const full = { config: data.config, stats: data.stats, daily: data.daily, history: data.history, continueEvents: data.continueEvents, recentTasks: data.recentTasks };
+    dialog.showSaveDialog(panelWin, {
+      title: '导出 badbad_tomato 数据',
+      defaultPath: 'badbad_tomato_data.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    }).then(r => {
+      if (r.canceled || !r.filePath) return;
+      fs.writeFileSync(r.filePath, JSON.stringify(full, null, 2), 'utf8');
+      if (panelWin) panelWin.webContents.send('badbad:ui', { type: 'toast', msg: '已导出 JSON', kind: 'good' });
+    }).catch(() => {});
+  } else {
+    const rows = [['类型', '时间', '任务', '时长(分钟)', '等级']];
+    data.history.forEach(h => rows.push([
+      h.type === 'complete' ? '完成' : '爆炸',
+      new Date(h.ts).toLocaleString('zh-CN'),
+      h.task || '', h.minutes, 'L' + h.level
+    ]));
+    dialog.showSaveDialog(panelWin, {
+      title: '导出番茄图鉴 CSV',
+      defaultPath: 'badbad_tomato_history.csv',
+      filters: [{ name: 'CSV', extensions: ['csv'] }]
+    }).then(r => {
+      if (r.canceled || !r.filePath) return;
+      fs.writeFileSync(r.filePath, '\uFEFF' + rows.map(rw => rw.join(',')).join('\n'), 'utf8');
+      if (panelWin) panelWin.webContents.send('badbad:ui', { type: 'toast', msg: '已导出 CSV', kind: 'good' });
+    }).catch(() => {});
+  }
+}
+
+/* ---------- IPC 路由 ---------- */
+function setupIPC() {
+  ipcMain.on('badbad:action', (e, name, payload) => {
+    switch (name) {
+      case 'start-work': engine.startWork(); break;
+      case 'pause-work': engine.pauseWork(); break;
+      case 'resume-work': engine.resumeWork(); break;
+      case 'end-round': engine.endRound(); break;
+      case 'skip-break': engine.skipBreak(); break;
+      case 'continue-work': engine.continueWork(); break;
+      case 'begin-break': engine.beginBreak(); break;
+      case 'set-task': engine.setTask(payload); break;
+      case 'set-config': engine.setConfig(payload.key, payload.value); break;
+      case 'clear-data': engine.clearData(); break;
+      case 'demo-rhythm': engine.loadDemoRhythm(); break;
+      case 'evil-clicked': engine.evilClicked(); break;
+      case 'minimize-timer': minimizeTimer(); break;
+      case 'restore-timer': restoreTimer(); break;
+      case 'open-panel': openPanel(); break;
+      case 'export-json': exportData('json'); break;
+      case 'export-csv': exportData('csv'); break;
+      case 'panel-close': if (panelWin) panelWin.hide(); break;
+      case 'panel-minimize': if (panelWin) panelWin.minimize(); break;
+      case 'resize-timer-window':
+        if (timerWin && payload && payload.h) {
+          const b = timerWin.getBounds();
+          const wantH = Math.max(400, Math.min(760, Math.round(payload.h)));
+          if (Math.abs(b.height - wantH) > 1) timerWin.setBounds({ x: b.x, y: b.y, width: TIMER_W, height: wantH });
+        }
+        break;
+      case 'overlay-interact':
+        if (overlayWin) overlayWin.setIgnoreMouseEvents(!payload, { forward: !payload });
+        break;
+      case 'quit-app': app.quit(); break;
+    }
+  });
+
+  ipcMain.handle('badbad:panel-data', () => engine.getPanelData());
+}
+
+/* ---------- 应用生命周期 ---------- */
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', restoreTimer);
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId(APP_ID);
+    loadWinState();
+    store = new NodeStore(app.getPath('userData'));
+    engine = new Engine(store);
+    engine.on('state', onEngineState);
+    engine.on('ui', onEngineUI);
+    engine.on('notify', onEngineNotify);
+    setupIPC();
+    createTimerWindow();
+    createMiniWindow();
+    createTray();
+    engine.restore();
+
+    // 心跳：主进程权威计时
+    setInterval(() => engine.tick(), 250);
+
+    app.on('before-quit', () => {
+      app.isQuitting = true;
+      store.flush();
+      saveWinState();
+    });
+  });
+
+  app.on('window-all-closed', e => { /* 常驻托盘，不退出 */ });
+}

@@ -1,0 +1,15 @@
+# 依赖与产物
+node_modules/
+dist/
+
+# 本地缓存
+.trae-html-share-packages/
+
+# 日志
+*.log
+debug.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>badbad_tomato · 数据面板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=ZCOOL+KuaiLe&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/tokens.css">
+<style>
+  html, body { background: transparent; height: 100%; }
+  body { overflow: hidden; }
+  .panel {
+    display: flex; flex-direction: column;
+    height: 100%; margin: 8px;
+    background: var(--bg);
+    border: 3px solid var(--stroke); border-radius: var(--radius);
+    box-shadow: var(--shadow-hard); overflow: hidden;
+  }
+  .p-chrome {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; background: var(--card);
+    -webkit-app-region: drag; flex: none;
+    border-bottom: 2px solid var(--stroke);
+  }
+  .p-title { font-family: var(--font-cartoon); font-size: 15px; color: var(--text-2); }
+  .p-title b { color: var(--tomato-hi); font-weight: 400; }
+  .p-actions { display: flex; gap: 5px; }
+  .p-actions .icon-btn {
+    -webkit-app-region: no-drag;
+    width: 26px; height: 26px; border-radius: 8px;
+    border: 1.5px solid var(--text-3); background: transparent; color: var(--text-2);
+    font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .p-actions .icon-btn:hover { color: var(--text-1); border-color: var(--text-1); background: var(--elev); }
+
+  /* ---------- 统计 ---------- */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    padding: 12px 14px 6px; flex: none;
+  }
+  .stat-card {
+    background: var(--card); border: 1.5px solid var(--text-3);
+    border-radius: var(--radius-md); padding: 9px 6px; text-align: center;
+  }
+  .stat-num { font-family: var(--font-num); font-size: 17px; font-weight: 700; color: var(--text-1); }
+  .stat-num.good { color: var(--green); }
+  .stat-num.warn { color: var(--warn); }
+  .stat-num.bad { color: var(--danger); }
+  .stat-label { font-size: 10px; color: var(--text-3); margin-top: 2px; }
+
+  /* ---------- 标签页 ---------- */
+  .tab-row {
+    display: flex; gap: 6px; padding: 8px 14px; flex: none;
+    border-bottom: 1.5px solid var(--text-3);
+  }
+  .tab {
+    font-family: var(--font-cartoon); font-size: 13px; padding: 6px 13px;
+    border-radius: 999px; border: 1.5px solid transparent;
+    color: var(--text-3); cursor: pointer; background: none;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text-1); }
+  .tab.active { color: var(--text-1); border-color: var(--text-1); background: var(--card); }
+
+  .panel-content { flex: 1; overflow-y: auto; padding: 12px 14px 16px; }
+  .tab-page { display: none; flex-direction: column; gap: 10px; }
+  .tab-page.active { display: flex; }
+
+  .section-card {
+    background: var(--card); border: 1.5px solid var(--text-3);
+    border-radius: var(--radius-md); padding: 12px 14px;
+  }
+  .section-title { font-family: var(--font-cartoon); font-size: 14px; color: var(--text-2); margin-bottom: 10px; }
+  .section-title b { color: var(--text-1); }
+
+  /* ---------- 今日动态 ---------- */
+  .history-list { display: flex; flex-direction: column; gap: 7px; }
+
+  /* ---------- 图鉴 ---------- */
+  .gallery-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .g-item {
+    background: var(--bg); border: 1.5px solid var(--text-3); border-radius: var(--radius-md);
+    padding: 8px 4px; text-align: center; position: relative;
+    opacity: 0.35; transition: all 0.3s;
+  }
+  .g-item.unlocked { opacity: 1; }
+  .g-item.current { border-color: var(--warn); box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.3); }
+  .g-item .g-name { font-size: 11px; color: var(--text-2); }
+  .g-item .g-lv { font-size: 9px; color: var(--text-3); }
+  .grave-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .grave-count { font-size: 12px; color: var(--text-2); }
+  .grave-count b { color: var(--danger); font-family: var(--font-num); }
+
+  /* ---------- 波峰 ---------- */
+  .chart-box { position: relative; height: 130px; display: flex; align-items: flex-end; gap: 3px; padding-top: 18px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; }
+  .bar {
+    width: 100%; border-radius: 3px 3px 0 0; background: var(--info-blue);
+    min-height: 0; opacity: 0.55; transition: height 0.4s ease;
+  }
+  .bar.peak { background: var(--green); opacity: 1; box-shadow: 0 0 8px rgba(6, 214, 160, 0.5); }
+  .bar-hour { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--text-3); }
+  .chart-x { height: 16px; }
+  .peak-tag {
+    position: absolute; top: 0; transform: translateX(-50%);
+    font-size: 10px; color: var(--green); background: rgba(6, 214, 160, 0.1);
+    border: 1px solid var(--green); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+  }
+  .insight {
+    font-size: 12px; color: var(--text-2); line-height: 1.7;
+    background: var(--bg); border: 1.5px dashed var(--text-3);
+    border-radius: var(--radius-sm); padding: 9px 12px;
+  }
+  .insight b { color: var(--green); font-weight: 500; }
+  .insight .dim { color: var(--text-3); font-size: 11px; }
+
+  /* ---------- 设置 ---------- */
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+  .set-row + .set-row { border-top: 1px dashed var(--text-3); }
+  .set-label { font-size: 13px; color: var(--text-1); display: flex; flex-direction: column; gap: 2px; }
+  .set-label small { color: var(--text-3); font-size: 11px; }
+  .set-ops { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .btn-danger-ghost { font-size: 12px; padding: 6px 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--danger); color: var(--danger); background: none; cursor: pointer; }
+  .btn-danger-ghost:hover { background: rgba(239, 70, 111, 0.1); }
+
+  /* ---------- 确认弹窗 ---------- */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55);
+    display: none; align-items: center; justify-content: center; z-index: 200;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: var(--card); border: 2.5px solid var(--stroke);
+    border-radius: var(--radius-md); padding: 20px 22px; width: 300px;
+    box-shadow: var(--shadow-hard); text-align: center;
+  }
+  .modal h3 { font-family: var(--font-cartoon); font-size: 16px; margin-bottom: 8px; color: var(--danger); }
+  .modal p { font-size: 12px; color: var(--text-2); line-height: 1.6; margin-bottom: 14px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+
+  /* ---------- Toast ---------- */
+  #toastStack {
+    position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 6px; z-index: 300; pointer-events: none;
+  }
+  .toast {
+    padding: 9px 14px; border-radius: var(--radius-sm);
+    background: var(--elev); border: 1.5px solid var(--text-3);
+    font-size: 12px; text-align: center; animation: toastIn 0.25s ease;
+  }
+  .toast.good { border-color: var(--green); color: var(--green); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="panel" id="panel">
+  <div class="p-chrome">
+    <div class="p-title"><b>badbad_tomato</b> · 数据面板</div>
+    <div class="p-actions">
+      <button class="icon-btn" id="btnWinMin" title="最小化">—</button>
+      <button class="icon-btn" id="btnWinClose" title="关闭">×</button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" id="stLevel">L1</div><div class="stat-label" id="stLevelName">种子</div></div>
+    <div class="stat-card"><div class="stat-num" id="stConn">0</div><div class="stat-label">连续完成</div></div>
+    <div class="stat-card"><div class="stat-num good" id="stReserve">0</div><div class="stat-label">储备(分钟)</div></div>
+    <div class="stat-card"><div class="stat-num good" id="stToday">0</div><div class="stat-label">今日完成</div></div>
+    <div class="stat-card"><div class="stat-num bad" id="stBoom">0</div><div class="stat-label">今日爆炸</div></div>
+  </div>
+
+  <div class="tab-row">
+    <button class="tab active" data-tab="today">今日动态</button>
+    <button class="tab" data-tab="gallery">番茄图鉴</button>
+    <button class="tab" data-tab="rhythm">波峰节律</button>
+    <button class="tab" data-tab="settings">设置</button>
+  </div>
+
+  <div class="panel-content">
+    <!-- 今日动态 -->
+    <div class="tab-page active" data-page="today">
+      <div class="section-card">
+        <div class="section-title">最近记录 <b id="totalCount"></b></div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+
+    <!-- 番茄图鉴 -->
+    <div class="tab-page" data-page="gallery">
+      <div class="section-card">
+        <div class="section-title">进化图鉴（当前 <b id="curLevelName"></b>）</div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+        <div style="font-size:10px;color:var(--text-3);margin-top:8px;line-height:1.6">
+          L2 连续 2 周期 · L3 连续 3 周期 · L4 连续 5 周期 · L5 单日 8 周期且无爆炸 · 爆炸每次降 1 级
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-title">墓园 · 爆炸的番茄</div>
+        <div class="grave-row" id="graveRow"></div>
+      </div>
+    </div>
+
+    <!-- 波峰节律 -->
+    <div class="tab-page" data-page="rhythm">
+      <div class="section-card">
+        <div class="section-title">「继续工作」分布 · 近 7 天</div>
+        <div class="chart-box" id="chartBox"></div>
+        <div class="chart-x"></div>
+      </div>
+      <div class="insight" id="insight"></div>
+      <button class="btn btn-sub" id="btnDemoData" style="align-self:flex-start">载入 7 天演示数据</button>
+    </div>
+
+    <!-- 设置 -->
+    <div class="tab-page" data-page="settings">
+      <div class="section-card">
+        <div class="set-row">
+          <div class="set-label">专注时长<small>基准周期，超出部分按 1:0.3 入储备</small></div>
+          <div class="set-ops" id="opsWork"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">休息时长<small>可叠加储备池延长</small></div>
+          <div class="set-ops" id="opsBreak"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">宽限时间<small>休息结束后的安全窗口</small></div>
+          <div class="set-ops" id="opsGrace"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">主题</div>
+          <div class="set-ops" id="opsTheme"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">音效<small>合成音，无外部资源</small></div>
+          <label class="switch"><input type="checkbox" id="swSound"><span class="slider"></span></label>
+        </div>
+        <div class="set-row">
+          <div class="set-label">演示加速<small>1 秒 = 1 分钟，快速体验全流程</small></div>
+          <label class="switch"><input type="checkbox" id="swDemo"><span class="slider"></span></label>
+        </div>
+        <div class="set-row">
+          <div class="set-label">免打扰<small>暂停邪番茄繁衍（超时仍会记录）</small></div>
+          <label class="switch"><input type="checkbox" id="swDnd"><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-title">数据</div>
+        <div class="set-ops" style="justify-content:flex-start">
+          <button class="btn btn-sub" id="btnExportJson">导出全部数据 JSON</button>
+          <button class="btn btn-sub" id="btnExportCsv">导出图鉴 CSV</button>
+          <button class="btn-danger-ghost" id="btnClear">清空全部数据</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <h3>清空全部数据？</h3>
+    <p>等级、储备、历史记录、波峰数据都会重置为初始状态。此操作无法撤销。</p>
+    <div class="modal-btns">
+      <button class="btn btn-sub" id="btnCancelClear">取消</button>
+      <button class="btn btn-sub" data-variant="warn" id="btnConfirmClear">确认清空</button>
+    </div>
+  </div>
+</div>
+<div id="toastStack"></div>
+
+<script src="../common/tomato.js"></script>
+<script src="../common/sound.js"></script>
+<script src="../../main/engine.js"></script>
+<script src="../../main/store.js"></script>
+<script src="../common/mock.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let S = null;           // 实时状态
+  let D = null;           // 面板全量数据（history/continueEvents）
+  let lastRev = -1;
+
+  const LEVEL_NAMES = ['', '种子', '幼苗', '成熟', '发光体', '传说体'];
+
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = msg;
+    $('toastStack').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, 2200);
+  }
+
+  /* ---------- 数据拉取 ---------- */
+  function fetchData() {
+    badbad.getPanelData().then(d => { D = d; renderData(); });
+  }
+
+  function renderData() {
+    if (!D) return;
+    renderHistory();
+    renderGallery();
+    renderRhythm();
+    renderSettings();
+  }
+
+  /* ---------- 统计（实时） ---------- */
+  function renderStats(s) {
+    $('stLevel').textContent = 'L' + s.level;
+    $('stLevel').className = 'stat-num' + (s.level >= 4 ? ' good' : '');
+    $('stLevelName').textContent = LEVEL_NAMES[s.level] || '种子';
+    $('stConn').textContent = s.consecutive;
+    $('stReserve').textContent = s.reservePool;
+    $('stToday').textContent = s.dailyCompleted;
+    $('stBoom').textContent = s.dailyExploded;
+    $('curLevelName').textContent = 'L' + s.level + ' ' + (LEVEL_NAMES[s.level] || '');
+    document.body.classList.toggle('eroded', s.evilCount >= 3);
+  }
+
+  /* ---------- 今日动态 ---------- */
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function renderHistory() {
+    const list = (D.history || []).slice(-60).reverse();
+    $('totalCount').textContent = D.history ? '· 共 ' + D.history.length + ' 条' : '';
+    if (!list.length) {
+      $('historyList').innerHTML = '<div class="empty-state"><div style="font-size:26px">🍅</div>还没有记录<br>完成第一个番茄周期后，这里会记下你的收成</div>';
+      return;
+    }
+    $('historyList').innerHTML = list.map(h =>
+      h.type === 'complete'
+        ? '<div class="history-item"><div class="h-left"><div class="h-emoji">🍅</div>' +
+          '<div class="h-info"><div class="h-title">' + (h.task ? h.task : '专注') + ' · L' + h.level + '</div>' +
+          '<div class="h-meta">' + fmtTime(h.ts) + '</div></div></div>' +
+          '<div class="h-right">+ ' + h.minutes + ' 分钟</div></div>'
+        : '<div class="history-item explode"><div class="h-left"><div class="h-emoji">💥</div>' +
+          '<div class="h-info"><div class="h-title">' + (h.task ? h.task : '专注') + ' · 爆炸</div>' +
+          '<div class="h-meta">' + fmtTime(h.ts) + '</div></div></div>' +
+          '<div class="h-right">番茄被炸毁</div></div>'
+    ).join('');
+  }
+
+  /* ---------- 图鉴 ---------- */
+  function renderGallery() {
+    const cur = S ? S.level : (D.stats ? D.stats.level : 1);
+    const grid = $('galleryGrid');
+    let html = '';
+    for (let lv = 1; lv <= 5; lv++) {
+      const unlocked = cur >= lv;
+      html += '<div class="g-item' + (unlocked ? ' unlocked' : '') + (cur === lv ? ' current' : '') + '">' +
+        TomatoSVG.getSVG({ level: lv, mode: 'neutral', size: 52 }) +
+        '<div class="g-name">' + LEVEL_NAMES[lv] + '</div><div class="g-lv">L' + lv + '</div></div>';
+    }
+    grid.innerHTML = html;
+
+    const explodes = (D.history || []).filter(h => h.type === 'explode');
+    $('graveRow').innerHTML = explodes.length
+      ? '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        explodes.slice(-8).map(() => TomatoSVG.evilSvg(34)).join('') + '</div>' +
+        '<div class="grave-count">墓园躺着 <b>' + explodes.length + '</b> 只被炸毁的番茄</div>'
+      : '<div class="empty-state" style="padding:10px 0">墓园空空如也，继续保持！</div>';
+  }
+
+  /* ---------- 波峰 ---------- */
+  function renderRhythm() {
+    const evts = (D.continueEvents || []).filter(e => Date.now() - e.ts < 7 * 864e5);
+    const buckets = new Array(24).fill(0);
+    const daySet = {};
+    evts.forEach(e => {
+      const d = new Date(e.ts);
+      buckets[d.getHours()]++;
+      daySet[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()] = 1;
+    });
+    const max = Math.max.apply(null, buckets.concat([1]));
+    const mean = evts.length / 24;
+    const peaks = [];
+    buckets.forEach((v, h) => { if (v > 0 && v >= mean * 1.5) peaks.push(h); });
+
+    const box = $('chartBox');
+    let html = '';
+    for (let h = 0; h < 24; h++) {
+      const pct = Math.round(buckets[h] / max * 100);
+      const isPeak = peaks.includes(h);
+      html += '<div class="bar-col"><div class="bar' + (isPeak ? ' peak' : '') + '" style="height:' + pct + '%"></div>' +
+        (h % 3 === 0 ? '<div class="bar-hour">' + h + '</div>' : '') + '</div>';
+    }
+    // 波峰区间标签
+    let start = null, prev = null;
+    const ranges = [];
+    peaks.forEach(h => {
+      if (start === null) start = h;
+      else if (h !== prev + 1) { ranges.push([start, prev + 1]); start = h; }
+      prev = h;
+    });
+    if (start !== null) ranges.push([start, prev + 1]);
+    box.innerHTML = html;
+    ranges.forEach(r => {
+      const tag = document.createElement('div');
+      tag.className = 'peak-tag';
+      tag.textContent = '波峰 ' + r[0] + ':00-' + r[1] + ':00';
+      tag.style.left = ((r[0] + r[1]) / 2 / 24 * 100) + '%';
+      box.appendChild(tag);
+    });
+
+    const distinctDays = Object.keys(daySet).length;
+    const ins = $('insight');
+    if (!evts.length) {
+      ins.innerHTML = '每当你选择「继续工作」，这里会记下时间点。<b>积累 7 天</b>后，帮你找出最容易进入心流的高产时段。<div class="dim">还没有数据 · 先完成几个番茄吧</div>';
+    } else if (ranges.length) {
+      ins.innerHTML = '你的高产波峰在 <b>' + ranges.map(r => r[0] + ':00-' + r[1] + ':00').join('、') +
+        '</b>。波峰来临前会收到系统提醒，把重要的事留给这些时段。' +
+        '<div class="dim">近 7 天记录 ' + evts.length + ' 次「继续」 · 覆盖 ' + distinctDays + ' 天' + (distinctDays >= 7 ? '' : ' · 满连续 7 天后提醒才会生效') + '</div>';
+    } else {
+      ins.innerHTML = '「继续工作」的分布还比较平均，暂未发现明显波峰。多积累几天再看看。<div class="dim">近 7 天记录 ' + evts.length + ' 次「继续」</div>';
+    }
+  }
+
+  /* ---------- 设置 ---------- */
+  function chipGroup(el, values, cur, unit, key) {
+    el.innerHTML = values.map(v =>
+      '<button class="chip' + (cur === v ? ' active' : '') + '" data-v="' + v + '">' + v + (unit || '') + '</button>'
+    ).join('');
+    el.dataset.key = key;
+  }
+  function renderSettings() {
+    const c = S ? S.config : D.config;
+    chipGroup($('opsWork'), [25, 45, 90], c.work, ' 分钟', 'work');
+    chipGroup($('opsBreak'), [5, 10, 15], c.break, ' 分钟', 'break');
+    chipGroup($('opsGrace'), [15, 30, 60], c.grace, ' 秒', 'grace');
+    chipGroup($('opsTheme'), ['dark', 'light'], c.theme, '', 'theme');
+    $('opsTheme').querySelectorAll('.chip').forEach(ch => { if (ch.dataset.v === 'light') ch.textContent = '浅色'; if (ch.dataset.v === 'dark') ch.textContent = '深色'; });
+    $('swSound').checked = c.sound !== false;
+    $('swDemo').checked = !!c.demo;
+    $('swDnd').checked = !!c.dnd;
+  }
+
+  /* ---------- 事件 ---------- */
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.tab-page').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      document.querySelector('.tab-page[data-page="' + t.dataset.tab + '"]').classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.set-ops').forEach(el => {
+    el.addEventListener('click', e => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      let v = chip.dataset.v;
+      if (el.dataset.key === 'theme') badbad.action('set-config', { key: 'theme', value: v });
+      else badbad.action('set-config', { key: el.dataset.key, value: Number(v) });
+    });
+  });
+
+  $('swSound').addEventListener('change', e => badbad.action('set-config', { key: 'sound', value: e.target.checked }));
+  $('swDemo').addEventListener('change', e => badbad.action('set-config', { key: 'demo', value: e.target.checked }));
+  $('swDnd').addEventListener('change', e => badbad.action('set-config', { key: 'dnd', value: e.target.checked }));
+
+  $('btnDemoData').addEventListener('click', () => badbad.action('demo-rhythm'));
+  $('btnExportJson').addEventListener('click', () => badbad.action('export-json'));
+  $('btnExportCsv').addEventListener('click', () => badbad.action('export-csv'));
+  $('btnClear').addEventListener('click', () => $('modalMask').classList.add('show'));
+  $('btnCancelClear').addEventListener('click', () => $('modalMask').classList.remove('show'));
+  $('btnConfirmClear').addEventListener('click', () => {
+    $('modalMask').classList.remove('show');
+    badbad.action('clear-data');
+    toast('已清空全部数据', 'good');
+    fetchData();
+  });
+  $('btnWinMin').addEventListener('click', () => badbad.action('panel-minimize'));
+  $('btnWinClose').addEventListener('click', () => badbad.action('panel-close'));
+  $('modalMask').addEventListener('click', e => { if (e.target === $('modalMask')) $('modalMask').classList.remove('show'); });
+
+  /* ---------- 桥接 ---------- */
+  badbad.onState(s => {
+    S = s;
+    window.BADBAD_STATE = s;
+    document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
+    renderStats(s);
+    renderSettings();
+    if (s.rev !== lastRev) { lastRev = s.rev; fetchData(); }
+  });
+  badbad.onUI(u => { if (u.type === 'toast') toast(u.msg, u.kind); });
+  badbad.getPanelData().then(d => { D = d; renderData(); });
+})();
+</script>
+</body>
+</html>
