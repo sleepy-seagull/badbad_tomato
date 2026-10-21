@@ -732,7 +732,7 @@ body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
     </svg>
     <div>
       <h1><em>bad</em>bad_tomato</h1>
-      <span class="tagline">波峰体质番茄钟 · 交互原型</span>
+      <span class="tagline">波峰体质番茄钟 · 早期概念原型（旧版 1:0.3 规则演示，现行机制见 product-manual.html 与桌面版）</span>
     </div>
   </div>
   <div id="phase-pill">待命</div>
@@ -1446,7 +1446,8 @@ function enterChoice() {
   renderHistoryUI();
 }
 
-/* 时间累计制核心：超出基准的部分按 1:0.3 入池 */
+/* 时间累计制核心 —— 旧版规则：超出基准的部分按 1:0.3 入池
+   （现行桌面版规则为：25 分钟番茄 + 5 分钟延长段 1:1 当日入池、隔天折半，见 product-manual.html 5.2） */
 function bankSessionGain() {
   const sessionMin = State.sessionWorkSec / 60;
   const eligible = Math.max(0, sessionMin - Data.config.work);

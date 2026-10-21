@@ -82,7 +82,26 @@
   .char-wrap svg { overflow: visible; }
   .char-wrap.wobble { animation: wobble 2.6s ease-in-out infinite; }
   .char-wrap.pop { animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .char-wrap.levelup { animation: levelupGlow 1.6s ease; }
+  /* 进化瞬间（约 0.8s）：暖光迸发 + 冷暖色调渐变扩散 */
+  .char-wrap.levelup { animation: evolvePop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .char-wrap.levelup::after {
+    content: ''; position: absolute; inset: -14%; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%,
+      rgba(126, 231, 255, 0) 34%,
+      rgba(126, 231, 255, 0.5) 45%,
+      rgba(255, 196, 86, 0.8) 58%,
+      rgba(255, 140, 50, 0) 72%);
+    animation: evolveTone 0.8s ease-out forwards;
+  }
+  /* 降级瞬间：冷紫闪照 */
+  .char-wrap.downgrade::after {
+    content: ''; position: absolute; inset: -14%; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%,
+      rgba(178, 132, 255, 0.7) 38%,
+      rgba(94, 60, 180, 0.4) 60%,
+      rgba(94, 60, 180, 0) 75%);
+    animation: downgradeFlash 0.8s ease-out forwards;
+  }
   @keyframes wobble {
     0%, 100% { transform: translate(-50%, -52%) rotate(-2.5deg); }
     50% { transform: translate(-50%, -52%) rotate(2.5deg); }
@@ -91,10 +110,21 @@
     0% { transform: translate(-50%, -52%) scale(0.55); opacity: 0; }
     100% { transform: translate(-50%, -52%) scale(1); opacity: 1; }
   }
-  @keyframes levelupGlow {
-    0%, 100% { filter: none; transform: translate(-50%, -52%) scale(1); }
-    40% { filter: drop-shadow(0 0 14px rgba(255, 209, 102, 0.95)); transform: translate(-50%, -52%) scale(1.14); }
-    70% { filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.6)); transform: translate(-50%, -52%) scale(0.98); }
+  @keyframes evolvePop {
+    0% { transform: translate(-50%, -52%) scale(1); filter: none; }
+    35% { transform: translate(-50%, -52%) scale(1.18); filter: drop-shadow(0 0 22px rgba(255, 196, 86, 0.9)) saturate(1.35); }
+    70% { transform: translate(-50%, -52%) scale(0.96); filter: drop-shadow(0 0 10px rgba(255, 150, 60, 0.55)); }
+    100% { transform: translate(-50%, -52%) scale(1); filter: none; }
+  }
+  @keyframes evolveTone {
+    0% { opacity: 0; transform: scale(0.7); }
+    35% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.35); }
+  }
+  @keyframes downgradeFlash {
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    100% { opacity: 0; }
   }
 
   .time-display {
@@ -231,14 +261,15 @@
   </div>
 
   <div class="choice-panel" id="choicePanel">
-    <div class="choice-title">本轮番茄完成！</div>
-    <div class="choice-meta">已连续工作 <b id="sessionMin">0</b> 分钟</div>
+    <div class="choice-title">25 分钟到了！</div>
+    <div class="choice-meta">已连续工作 <b id="sessionMin">0</b> 分钟 · 本时段还剩 <b id="sessionRemain">0</b> 分钟</div>
     <div class="choice-btns">
-      <button id="btnContinue" class="btn" data-variant="work">继续专注</button>
-      <button id="btnBreak" class="btn" data-variant="good">去休息</button>
+      <button id="btnContinue" class="btn" data-variant="work">延长 +5 分钟</button>
+      <button id="btnBreak" class="btn" data-variant="good">收工休息</button>
     </div>
-    <div class="choice-sub" id="continueHint"></div>
+    <div class="choice-sub" id="continueHint">延长的时间 1:1 变成休息储备（隔天折半）</div>
     <div class="choice-sub" id="breakHint"></div>
+    <div class="choice-sub" id="timeoutHint"></div>
   </div>
 </div>
 
@@ -289,11 +320,11 @@
     $('timeText').textContent = s.phase === 'exploded' ? '已爆炸' : fmtClock(s.remainingMs);
 
     const labels = {
-      idle: '准备开始专注 ' + s.config.work + ' 分钟',
-      work: '专注中 · 挺住',
+      idle: '准备开始 · 共 ' + s.config.sessionTotal + ' 分钟',
+      work: s.inExtension ? '延长专注 · 赚储备中' : '专注中 · 挺住',
       paused: '已暂停',
-      choice: '本轮完成 · 做个选择',
-      break: '休息中 · 好好回血',
+      choice: '25 分钟到了 · 做个选择',
+      break: s.breakKind === 'long' ? '长休息中 · 好好回血' : '休息中 · 好好回血',
       grace: s.config.grace + ' 秒内开工，否则爆炸！',
       exploded: '番茄爆炸了，快开启新一轮驱散它！'
     };
@@ -307,6 +338,9 @@
     cw.classList.toggle('wobble', s.phase === 'break' || s.phase === 'paused' || s.phase === 'grace');
     if (s.level > prevLevel && prevLevel !== null) {
       cw.classList.remove('levelup'); void cw.offsetWidth; cw.classList.add('levelup');
+    }
+    if (s.level < prevLevel && prevLevel !== null) {
+      cw.classList.remove('downgrade'); void cw.offsetWidth; cw.classList.add('downgrade');
     }
     if (prevPhase !== 'exploded' && s.phase === 'exploded') {
       cw.classList.remove('pop'); void cw.offsetWidth; cw.classList.add('pop');
@@ -334,7 +368,7 @@
     const inWorkish = ['idle', 'paused', 'grace', 'exploded'].includes(s.phase);
     btnMain.style.display = inWorkish ? '' : 'none';
     subs.style.display = (s.phase === 'work' || s.phase === 'paused') ? '' : 'none';
-    if (s.phase === 'idle') { btnMain.textContent = '开始专注 · ' + s.config.work + ' 分钟'; btnMain.dataset.variant = 'work'; }
+    if (s.phase === 'idle') { btnMain.textContent = '开始专注 · 共 ' + s.config.sessionTotal + ' 分钟'; btnMain.dataset.variant = 'work'; }
     if (s.phase === 'paused') { btnMain.textContent = '继续'; btnMain.dataset.variant = 'good'; }
     if (s.phase === 'grace') { btnMain.textContent = '立即开工！'; btnMain.dataset.variant = 'work'; }
     if (s.phase === 'exploded') { btnMain.textContent = '重新开始 · 驱散邪番茄'; btnMain.dataset.variant = 'warn'; }
@@ -356,10 +390,14 @@
     cp.classList.toggle('show', s.phase === 'choice');
     if (s.phase === 'choice') {
       $('sessionMin').textContent = s.sessionWorkMin;
-      $('btnContinue').textContent = '继续专注 ' + s.config.work + ' 分钟';
-      $('btnBreak').textContent = '休息 ' + (s.config.break + s.reservePool) + ' 分钟';
-      $('continueHint').textContent = '每多专注一轮 +' + Math.round(s.config.work * 0.3 * 10) / 10 + ' 分钟储备';
+      $('sessionRemain').textContent = s.sessionRemainingMin;
+      const base = s.nextBreakLong ? s.config.longBreak : s.config.break;
+      const total = Math.round((base + s.reservePool) * 10) / 10;
+      $('btnContinue').textContent = '延长 +5 分钟';
+      $('btnBreak').textContent = (s.nextBreakLong ? '长休息 ' : '收工休息 ') + total + ' 分钟';
+      $('continueHint').textContent = '延长的时间 1:1 变成休息储备（隔天折半）';
       $('breakHint').textContent = s.reservePool > 0 ? '（含储备 ' + s.reservePool + ' 分钟一起休）' : '';
+      $('timeoutHint').textContent = (s.config.demo ? '10' : '60') + ' 秒未选择将自动收工休息';
     }
 
     reportHeight();
@@ -430,7 +468,7 @@
     if (S && S.phase === 'work') badbad.action('pause-work');
   });
   $('btnSkip').addEventListener('click', () => badbad.action('end-round'));
-  $('btnContinue').addEventListener('click', () => badbad.action('continue-work'));
+  $('btnContinue').addEventListener('click', () => badbad.action('extend-work'));
   $('btnBreak').addEventListener('click', () => badbad.action('begin-break'));
   $('btnMin').addEventListener('click', () => badbad.action('minimize-timer'));
   $('btnPanel').addEventListener('click', () => badbad.action('open-panel'));

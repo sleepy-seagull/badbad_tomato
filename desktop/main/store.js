@@ -11,8 +11,8 @@
     const today = new Date();
     const pad = n => String(n).padStart(2, '0');
     return {
-      config: { work: 25, break: 10, grace: 30, sound: true, theme: 'dark', demo: false, dnd: false },
-      stats: { level: 1, consecutive: 0, reservePool: 0, reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+      config: { work: 25, break: 5, longBreak: 30, grace: 30, sessionTotal: 90, sound: true, theme: 'dark', demo: false, dnd: false },
+      stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
       daily: { date: today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate()), completed: 0, exploded: 0 },
       history: [],
       continueEvents: [],

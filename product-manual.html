@@ -826,7 +826,7 @@ tr:hover td {
       <tr>
         <td><strong>让波峰体质者找到自己的节奏</strong></td>
         <td>连续工作时长分布</td>
-        <td>用户平均单次工作时长 &gt; 35 分钟（区别于传统 25 分钟），且 60% 的工作段发生在自选的"继续"决策后</td>
+        <td>用户平均单次专注时长 &gt; 35 分钟（番茄 + 延长段），且 60% 的番茄结束后用户主动选择「延长 +5 分钟」</td>
       </tr>
       <tr>
         <td><strong>降低超时休息发生率</strong></td>
@@ -950,13 +950,13 @@ tr:hover td {
       <tr>
         <td>1</td>
         <td>计时核心</td>
-        <td>工作计时与休息计时的基础能力。工作时长可选 15/25/45/90 分钟或自定义。计时进行中显示剩余时间、已积累的休息储备、当前番茄角色形态。支持暂停（仅在工作阶段，暂停超过 2 分钟自动失效进入休息）。</td>
+        <td>遵循经典番茄工作法：固定 25 分钟专注（番茄时间）+ 5 分钟短休息，每连续完成 4 个番茄安排一次 15~30 分钟长休息。用户设定的不是单个周期时长，而是本次连续使用番茄工作法的总时长（30~480 分钟，如 90 分钟 = 3 个「25+5」循环），预算耗尽后本次时段自然收尾。计时进行中显示剩余时间、已积累的休息储备、当前番茄角色形态。支持暂停（仅在工作阶段，暂停超过 2 分钟自动失效进入休息）。</td>
         <td><span class="tag tag-p0">P0</span></td>
       </tr>
       <tr>
         <td>2</td>
         <td>时间累计制</td>
-        <td>工作计时结束后弹出选择面板：「开启休息」或「继续工作」。选择继续则本次工作时长按 1:0.3 比例转化为休息储备（如多工作 25 分钟，积累 7.5 分钟休息储备）。储备可在下一休息周期叠加使用。</td>
+        <td>每个 25 分钟番茄结束后弹出选择面板：「延长 +5 分钟」或「收工休息」。延长段按 1:1 当日转化为休息储备，隔天使用按 1:0.5 折算（如延长 10 分钟，当天可多休 10 分钟，隔天则多休 5 分钟）。储备上限 30 分钟、24 小时后过期，可叠加到收工休息（短休，或每 4 番茄的长休息）上。60 秒未选择则自动收工。</td>
         <td><span class="tag tag-p0">P0</span></td>
       </tr>
       <tr>
@@ -974,7 +974,7 @@ tr:hover td {
       <tr>
         <td>5</td>
         <td>波峰节律学习</td>
-        <td>后台记录每次"继续工作"选择的发生时刻与工作时长，连续使用 7 天后生成个人波峰时段分布图。在波峰时段来临前 15 分钟推送提醒"你的高产时段快到了"。</td>
+        <td>后台记录每个番茄的完成时刻与任务标签，连续使用 7 天后生成个人波峰时段分布图。在波峰时段来临前 15 分钟推送提醒"你的高产时段快到了"。</td>
         <td><span class="tag tag-p1">P1</span></td>
       </tr>
       <tr>
@@ -998,7 +998,7 @@ tr:hover td {
       <tr>
         <td>9</td>
         <td>设置</td>
-        <td>自定义默认工作时长、休息时长、宽限期长度、声音开关、番茄角色风格（线条/填充）、深色/浅色主题。</td>
+        <td>自定义专注总时长（30~480 分钟）、短休息时长（5/10/15 分钟）、长休息时长（15~30 分钟）、宽限期长度、声音开关、番茄角色风格（线条/填充）、深色/浅色主题。</td>
         <td><span class="tag tag-p1">P1</span></td>
       </tr>
       <tr>
@@ -1014,27 +1014,27 @@ tr:hover td {
   <div class="subsection-title" id="feat-accumulate">时间累计制</div>
 
   <h3>业务逻辑</h3>
-  <p>每个工作周期在两种情况下结束：到达设定时长自动结束，或用户在计时途中手动结束。<strong>仅当实际工作时长超出基准时长时</strong>（如设定 25 分钟，实际工作 40 分钟——无论自动还是手动结束），超出部分按 <code>1:0.3</code> 比例存入"休息储备池"。选择继续工作时，储备池累积；选择休息时，储备池余额可叠加到本次休息时长上。</p>
+  <p>遵循经典番茄工作法：固定 25 分钟番茄 + 5 分钟短休息，每连续完成 4 个番茄升级为 15~30 分钟长休息。每个 25 分钟番茄结束后弹出选择面板：「延长 +5 分钟」或「收工休息」。<strong>仅"延长"段产生休息储备</strong>：延长时长按 <code>1:1</code> 当日存入"休息储备池"；若隔天才使用，按 <code>1:0.5</code> 折算。收工休息时长 = 基准休息（短休，或每 4 番茄的长休息）+ 储备池有效余额。</p>
 
-  <p>休息储备的计算公式：<code>储备 = (实际工作时长 - 基准时长) × 0.3</code>。例如基准 25 分钟，实际工作 55 分钟，则储备 = (55-25) × 0.3 = 9 分钟。下一次休息可使用 5（基准休息）+ 9（储备）= 14 分钟。</p>
+  <p>休息储备的计算公式：<code>当日储备 = 延长段时长 × 1</code>，<code>隔天可用 = 有效储备 × 0.5</code>。例如 25 分钟番茄结束后连续两次选择「延长 +5 分钟」，当日收工即可休息 5（短休）+ 10（储备）= 15 分钟；若隔天才收工，则休息 5 + 5（折半）= 10 分钟。</p>
 
   <h3>交互逻辑</h3>
-  <p>工作计时结束 → 计时器暂停，弹出选择面板 → 面板显示：本次工作时长、当前储备池余额、两个按钮（「开启休息」「继续工作」）→ 用户选择「继续工作」→ 储备池增加对应额度 → 计时器重置为基准时长并开始计时 → 顶部显示"+X分钟储备"飘字动画。</p>
+  <p>25 分钟番茄倒计时归零 → 弹出选择面板，显示会话剩余时长、当前储备池余额与两个按钮（「延长 +5 分钟」「收工休息 N 分钟」）→ 60 秒内未选择则自动收工休息 → 用户选择「延长 +5 分钟」→ 储备池增加 5 分钟 → 继续专注 5 分钟，顶部显示"+5分钟储备"飘字动画 → 延长段结束后再次弹出面板；选择「收工休息」→ 进入休息，储备余额自动叠加。</p>
 
   <div class="prototype">
     <div class="prototype-label">原型 — 工作结束选择面板</div>
     <div class="proto-timer">
       <div class="proto-timer-circle">
         <div class="time">25:00</div>
-        <div class="phase">工作完成</div>
+        <div class="phase">番茄完成</div>
       </div>
       <div style="text-align:center;">
-        <div style="font-size:13px; color: var(--color-text-secondary); margin-bottom:4px;">本次工作 25 分钟 · 储备池 0 分钟</div>
-        <div style="font-size:11px; color: var(--color-text-muted);">选择继续可积累 7.5 分钟休息储备</div>
+        <div style="font-size:13px; color: var(--color-text-secondary); margin-bottom:4px;">25 分钟到了！会话剩余 60 分钟 · 储备池 0 分钟</div>
+        <div style="font-size:11px; color: var(--color-text-muted);">60 秒未选择将自动收工休息</div>
       </div>
       <div class="proto-buttons">
-        <button class="proto-btn primary">继续工作</button>
-        <button class="proto-btn secondary">开启休息</button>
+        <button class="proto-btn primary">延长 +5 分钟</button>
+        <button class="proto-btn secondary">收工休息 5 分钟</button>
       </div>
     </div>
   </div>
@@ -1053,18 +1053,18 @@ tr:hover td {
         <span class="state-arrow" style="margin-left:80px;">↘</span>
       </div>
       <div class="state-row">
-        <div class="state-node work">继续工作<br><small>储备 +N</small></div>
+        <div class="state-node work">延长专注<br><small>储备 +5</small></div>
         <span style="width:60px;"></span>
-        <div class="state-node break">开启休息<br><small>储备叠加</small></div>
+        <div class="state-node break">收工休息<br><small>基准 + 储备</small></div>
       </div>
       <div style="display:flex; gap:20px;">
         <span class="state-arrow">↓</span>
         <span style="margin-left:120px;" class="state-arrow">↓</span>
       </div>
       <div class="state-row">
-        <div class="state-node work">新周期</div>
+        <div class="state-node work">下一个番茄</div>
         <span style="width:60px;"></span>
-        <div class="state-node break">休息中<br><small>基准+储备</small></div>
+        <div class="state-node break">休息中<br><small>短休/长休 + 储备</small></div>
       </div>
     </div>
   </div>
@@ -1072,8 +1072,8 @@ tr:hover td {
   <h3>规则约束</h3>
   <ul>
     <li>储备池上限为 30 分钟，防止用户过度积累导致休息时间过长反而破坏节律</li>
-    <li>储备池在 24 小时后过期，鼓励当日积累当日使用</li>
-    <li>手动结束工作（未到设定时长）不产生储备——只有完整完成一个周期才能积累</li>
+    <li>储备池在 24 小时后过期，鼓励当日积累当日使用；当天入池按 1:1 计，隔天使用按 1:0.5 折算</li>
+    <li>延长段内手动结束时，按实际完成的延长分钟数 1:1 入池；番茄未满 25 分钟即手动结束则不产生储备、不计入番茄完成数</li>
     <li>暂停超过 2 分钟自动结束当前周期，不产生储备</li>
   </ul>
 
@@ -1167,7 +1167,7 @@ tr:hover td {
   <div class="subsection-title" id="feat-rhythm">波峰节律学习</div>
 
   <h3>业务逻辑</h3>
-  <p>系统在后台持续记录用户每次选择"继续工作"的时刻和对应的工作时长。连续使用 7 天后，系统将这些数据按小时聚合，识别出用户高频选择"继续"的时间段为"波峰时段"。波峰判定标准：某时段选择"继续"的频率超过日均的 1.5 倍。</p>
+  <p>系统在后台持续记录用户每个番茄的完成时刻、工作时长与任务标签。连续使用 7 天后，系统将这些数据按小时聚合，识别出用户高频完成番茄的时间段为"波峰时段"。波峰判定标准：某时段完成番茄的频率超过日均的 1.5 倍。</p>
 
   <p>识别出波峰时段后，系统在波峰来临前 15 分钟通过系统通知提醒用户。提醒文案示例："10:00-12:00 是你的高产时段，准备好进入冲刺了吗？"</p>
 
@@ -1182,9 +1182,9 @@ tr:hover td {
     </thead>
     <tbody>
       <tr>
-        <td><code>continue_timestamp</code></td>
+        <td><code>completed_at</code></td>
         <td>datetime</td>
-        <td>用户选择"继续工作"的精确时刻</td>
+        <td>番茄完成的精确时刻</td>
       </tr>
       <tr>
         <td><code>work_duration</code></td>
@@ -1205,7 +1205,7 @@ tr:hover td {
   </table>
 
   <h3>架构说明</h3>
-  <p>所有节律数据<strong>仅存储在用户本地</strong>（MVP 阶段使用 localStorage，数据量增长后迁移至 IndexedDB），不经过任何后端服务器。波峰识别算法也在本地运行：每日凌晨对前 7 天的 <code>continue_timestamp</code> 按小时分桶统计，计算各时段"继续工作"频率均值，超过日均 1.5 倍的时段标记为波峰。这保证了行为数据这一敏感信息的隐私性，也使 MVP 无需后端即可交付。<span class="assumption">假设-待确认</span></p>
+  <p>所有节律数据<strong>仅存储在用户本地</strong>（MVP 阶段使用 localStorage，数据量增长后迁移至 IndexedDB），不经过任何后端服务器。波峰识别算法也在本地运行：每日凌晨对前 7 天的 <code>completed_at</code> 按小时分桶统计，计算各时段完成番茄频率均值，超过日均 1.5 倍的时段标记为波峰。这保证了行为数据这一敏感信息的隐私性，也使 MVP 无需后端即可交付。<span class="assumption">假设-待确认</span></p>
 
   <!-- 5.5 番茄进化 -->
   <div class="subsection-title" id="feat-evolve">番茄进化形态</div>
@@ -1225,7 +1225,7 @@ tr:hover td {
       <tr>
         <td>1</td>
         <td>种子</td>
-        <td>初始状态 / 连续 2 次爆炸</td>
+        <td>初始状态 / 爆炸降级下限（每次爆炸降 1 级，最低回落至 L1）</td>
         <td>小圆球，仅有眼睛，无表情</td>
       </tr>
       <tr>
@@ -1255,7 +1255,7 @@ tr:hover td {
     </tbody>
   </table>
 
-  <p>爆炸惩罚使等级降 1 级，最低降至 1 级。等级变化有 0.8 秒过渡动画。不同等级下，计时器边框、背景粒子效果也有对应变化——等级越高，视觉越温暖明亮；等级越低，视觉越冷暗。</p>
+  <p>爆炸惩罚使等级降 1 级，最低降至 1 级。等级变化有 0.8 秒过渡动画：升级为暖光迸发（光晕由冷色渐变为暖金色），降级为冷紫色闪照。不同等级下，计时器边框、背景粒子效果也有对应变化——等级越高，视觉越温暖明亮；等级越低，视觉越冷暗。</p>
 
   <div class="prototype">
     <div class="prototype-label">原型 — 进化形态链</div>
@@ -1375,8 +1375,8 @@ tr:hover td {
   <div class="metric-grid">
     <div class="metric-card">
       <div class="metric-value">≥ 35min</div>
-      <div class="metric-name">平均单次工作时长</div>
-      <div class="metric-desc">验证时间累计制是否被使用</div>
+      <div class="metric-name">平均单次专注时长（番茄+延长）</div>
+      <div class="metric-desc">验证延长奖励是否被使用</div>
     </div>
     <div class="metric-card">
       <div class="metric-value">≥ 70%</div>
@@ -1390,8 +1390,8 @@ tr:hover td {
     </div>
     <div class="metric-card">
       <div class="metric-value">≥ 60%</div>
-      <div class="metric-name">"继续工作"选择占比</div>
-      <div class="metric-desc">验证波峰体质用户占比</div>
+      <div class="metric-name">「延长」选择占比</div>
+      <div class="metric-desc">验证波峰体质用户占比（番茄结束后选择延长而非立即收工）</div>
     </div>
     <div class="metric-card">
       <div class="metric-value">≥ 80%</div>

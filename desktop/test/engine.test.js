@@ -1,8 +1,9 @@
 /* ============================================================
  * 引擎逻辑冒烟测试：node test/engine.test.js
- * 使用注入假时钟验证 PRD 核心规则：
- *  储备 1:0.3 入池 / 选择面板 / 宽限与爆炸 / 邪番茄繁衍与驱散
- *  进化升降级 / 暂停超时 / 储备过期与上限 / 波峰判定与 7 天门槛
+ * 经典番茄钟规则（2026-10 重构）：
+ *  番茄固定 25 分钟 / 总时长语义（25+5 循环）/ 延长 1:1 入储备、隔天折半
+ *  每 4 番茄长休息 / 收尾截断 / 选择面板超时自动收工
+ *  宽限与爆炸 / 邪番茄繁衍与驱散 / 进化升降级 / 储备过期与上限 / 波峰判定
  * ============================================================ */
 'use strict';
 const Engine = require('../main/engine');
@@ -14,10 +15,23 @@ function ok(cond, msg) {
 }
 function section(name) { console.log('■ ' + name); }
 
-function makeEngine(demo) {
+const MIN = 60000;
+function realToday() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function makeEngine(demo, extraConfig) {
   const store = {
     _d: null,
-    load() { return Engine && { config: { work: 25, break: 10, grace: 30, sound: true, theme: 'dark', demo: !!demo, dnd: false }, stats: { level: 1, consecutive: 0, reservePool: 0, reserveExpireAt: 0, evilCount: 0, evilSlots: [] }, daily: { date: '2026-10-15', completed: 0, exploded: 0 }, history: [], continueEvents: [], recentTasks: [] }; },
+    load() {
+      return {
+        config: Object.assign({ work: 25, break: 5, longBreak: 30, grace: 30, sessionTotal: 90, sound: true, theme: 'dark', demo: !!demo, dnd: false }, extraConfig || {}),
+        stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+        daily: { date: realToday(), completed: 0, exploded: 0 },
+        history: [], continueEvents: [], recentTasks: []
+      };
+    },
     save() {}, clear() {}
   };
   let t = 1000000000000;
@@ -28,57 +42,161 @@ function makeEngine(demo) {
 }
 
 /* ---------- 基础计时流 ---------- */
-section('基础：开始专注 → 完成 → 选择面板');
+section('基础：开始专注 → 25 分钟番茄完成 → 选择面板');
 {
   const e = makeEngine(false);
   e.setTask('写方案');
   e.startWork();
   ok(e.snapshot().phase === 'work', '进入工作态');
-  e._advance(10 * 60000);
-  ok(e.snapshot().phase === 'work' && e.snapshot().remainingMs === 15 * 60000, '10 分钟后剩 15 分钟');
-  e._advance(15 * 60000 + 10);
+  e._advance(10 * MIN);
+  ok(e.snapshot().phase === 'work' && e.snapshot().remainingMs === 15 * MIN, '10 分钟后剩 15 分钟');
+  e._advance(15 * MIN + 10);
   const s = e.snapshot();
-  ok(s.phase === 'choice', '工作结束进入选择面板');
+  ok(s.phase === 'choice', '番茄结束进入选择面板');
   ok(s.dailyCompleted === 1 && s.consecutive === 1, '完成数与连续数 +1');
+  ok(s.sessionPomodoros === 1, '时段番茄数 = 1');
+  ok(s.sessionRemainingMin === 65, '总时长 90 - 25 = 还剩 65 分钟，实际 ' + s.sessionRemainingMin);
   ok(e.data.recentTasks.includes('写方案'), '任务标签入最近列表');
-  ok(e.data.continueEvents.length === 0, '尚未选择继续，无节律事件');
+  ok(e.data.continueEvents.length === 1 && e.data.continueEvents[0].task_label === '写方案', '番茄完成即记录节律事件');
 }
 
-section('选择「继续」→ 二轮完成 → 储备 1:0.3 入池');
+section('延长：25 分钟后延长 +5，1:1 入储备且不计番茄');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);           // 第一轮
-  e.continueWork();                       // 继续一轮
-  ok(e.snapshot().phase === 'work', '继续后回到工作态');
-  e._advance(25 * 60000 + 10);           // 第二轮完成
-  const s = e.snapshot();
-  ok(s.phase === 'choice', '第二轮完成仍在选择面板');
-  ok(s.reservePool === 7.5, '两轮共 50 分钟 → (50-25)×0.3=7.5 分钟储备，实际 ' + s.reservePool);
-  ok(e.data.continueEvents.length === 1 && e.data.continueEvents[0].task === '', '节律事件记录 1 次继续');
+  e._advance(25 * MIN + 10);
+  e.extendWork();
+  let s = e.snapshot();
+  ok(s.phase === 'work' && s.inExtension === true, '延长后回到工作态（延长段）');
+  ok(s.totalMs === 5 * MIN, '延长段时长 5 分钟');
+  e._advance(5 * MIN + 10);
+  s = e.snapshot();
+  ok(s.phase === 'choice', '延长段结束回到选择面板');
+  ok(s.reservePool === 5, '延长 5 分钟 → 1:1 入储备 5 分钟，实际 ' + s.reservePool);
+  ok(s.dailyCompleted === 1 && s.sessionPomodoros === 1, '延长不计入番茄完成数');
+  ok(e.data.continueEvents.length === 1, '节律事件仍只有 1 次（番茄完成）');
+  // 再延长一次 → 累计 10
+  e.extendWork();
+  e._advance(5 * MIN + 10);
+  ok(e.snapshot().reservePool === 10, '再次延长累计储备 10 分钟');
 }
 
-section('休息：基准 + 储备合并');
+section('收工休息：短休息 5 分钟 + 储备合并');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);
-  e.continueWork();
-  e._advance(25 * 60000 + 10);
-  e.beginBreak();                         // 应休 10 + 7.5 = 17.5 分钟
+  e._advance(25 * MIN + 10);
+  e.extendWork();
+  e._advance(5 * MIN + 10);              // 储备 +5
+  e.beginBreak();
   const s = e.snapshot();
-  ok(s.phase === 'break', '进入休息');
-  ok(Math.abs(s.totalMs - 17.5 * 60000) < 5, '休息时长 17.5 分钟（10 基准 + 7.5 储备）');
+  ok(s.phase === 'break' && s.breakKind === 'short', '进入短休息');
+  ok(Math.abs(s.totalMs - 10 * MIN) < 5, '休息时长 10 分钟（5 基准 + 5 储备）');
   ok(s.reservePool === 0, '储备已随休息消耗清零');
+}
+
+section('长休息：每连续 4 个番茄后 30 分钟');
+{
+  const e = makeEngine(false, { sessionTotal: 150 });
+  e.startWork();
+  for (let i = 1; i <= 3; i++) {
+    e._advance(25 * MIN + 10);            // 番茄 i
+    e.beginBreak();
+    e._advance(5 * MIN + 10);              // 短休息结束 → 宽限
+    ok(e.snapshot().phase === 'grace', '短休息结束进入宽限期（第 ' + i + ' 轮）');
+    e.startWork();                          // 宽限内续接时段
+  }
+  e._advance(25 * MIN + 10);               // 第 4 个番茄
+  let s = e.snapshot();
+  ok(s.sessionPomodoros === 4 && s.nextBreakLong === true, '第 4 个番茄后预示长休息');
+  e.beginBreak();
+  s = e.snapshot();
+  ok(s.breakKind === 'long', '进入长休息');
+  ok(Math.abs(s.totalMs - 30 * MIN) < 5, '长休息时长 = 配置 30 分钟');
+}
+
+section('总时长语义：90 分钟 = (25 工作 + 5 休息) × 3');
+{
+  const e = makeEngine(false);             // sessionTotal 90
+  e.startWork();
+  for (let i = 1; i <= 2; i++) {
+    e._advance(25 * MIN + 10);
+    e.beginBreak();
+    e._advance(5 * MIN + 10);
+    e.startWork();                          // 宽限内续接
+  }
+  e._advance(25 * MIN + 10);               // 第 3 个番茄，剩 5 分钟
+  e.beginBreak();
+  e._advance(5 * MIN + 10);               // 最后一段休息结束
+  const s = e.snapshot();
+  ok(s.phase === 'idle', '计划时长用完 → 时段完成回到待命');
+  ok(s.dailyCompleted === 3, '共完成 3 个番茄');
+  ok(s.sessionRemainingMin === 0, '时段剩余 0');
+}
+
+section('收尾截断：不足一轮的番茄按剩余时长截断');
+{
+  const e = makeEngine(false, { sessionTotal: 80 });
+  e.startWork();
+  e._advance(25 * MIN + 10); e.beginBreak(); e._advance(5 * MIN + 10); e.startWork();
+  e._advance(25 * MIN + 10); e.beginBreak(); e._advance(5 * MIN + 10); e.startWork();
+  ok(e.snapshot().totalMs === 20 * MIN, '最后一个番茄截断为 20 分钟');
+  e._advance(20 * MIN + 10);
+  const s = e.snapshot();
+  ok(s.phase === 'idle', '截断番茄结束 → 时段完成（无选择面板）');
+  ok(s.dailyCompleted === 3, '截断番茄计入完成数');
+  ok(e.data.continueEvents[2].minutes === 20, '节律事件记录实际 20 分钟');
+}
+
+section('延长跨天折半：当天 1:1，隔天 1:0.5');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.extendWork();
+  e._advance(5 * MIN + 10);
+  ok(e.snapshot().reservePool === 5, '当天入池 5 分钟');
+  e.rt.choiceDeadline = e._now() + 48 * 3600000; // 冻结选择超时（测试跨天折算本身）
+  // 推进到第二天（未过 24 小时过期线）
+  const d = new Date(e._now());
+  d.setDate(d.getDate() + 1); d.setHours(1, 0, 0, 0);
+  e._advance(d.getTime() - e._now());
+  ok(e.snapshot().reservePool === 2.5, '隔天折半 5 → 2.5，实际 ' + e.snapshot().reservePool);
+  e.beginBreak();
+  ok(Math.abs(e.snapshot().totalMs - 7.5 * MIN) < 5, '休息 5 + 折半储备 2.5 = 7.5 分钟');
+}
+
+section('储备过期：24 小时整池清零');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.extendWork();
+  e._advance(5 * MIN + 10);
+  ok(e.snapshot().reservePool === 5, '先入池 5');
+  e._advance(24 * 3600000 + 1000);
+  ok(e.snapshot().reservePool === 0, '24 小时后过期清零');
+}
+
+section('选择面板超时：60 秒未选择自动收工休息');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  ok(e.snapshot().phase === 'choice', '进入选择面板');
+  e._advance(61 * 1000);
+  const s = e.snapshot();
+  ok(s.phase === 'break', '60 秒未选择 → 自动进入休息');
+  ok(Math.abs(s.totalMs - 5 * MIN) < 5, '自动收工为 5 分钟短休息');
 }
 
 section('宽限期与爆炸');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);
+  e._advance(25 * MIN + 10);
   e.beginBreak();
-  e._advance(10 * 60000 + 10);           // 休息结束 → 宽限 30s
+  e._advance(5 * MIN + 10);               // 休息结束 → 宽限 30s
   let s = e.snapshot();
   ok(s.phase === 'grace', '休息结束进入宽限期');
   e._advance(30 * 1000 + 10);
@@ -87,104 +205,128 @@ section('宽限期与爆炸');
   ok(s.evilCount === 1 && s.evilSlots.length === 1, '爆炸即繁衍第一只邪番茄');
   ok(s.dailyExploded === 1, '今日爆炸 +1');
   ok(s.consecutive === 0, '爆炸清空连续完成');
-  // 30 秒后再繁衍一只，直到上限 8
   e._advance(31 * 1000);
   ok(e.snapshot().evilCount === 2, '30 秒后第二只');
   for (let i = 0; i < 10; i++) e._advance(31 * 1000);
   ok(e.snapshot().evilCount === 8, '繁衍上限 8 只');
 }
 
-section('完成周期驱散邪番茄');
+section('完成番茄驱散邪番茄');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);
+  e._advance(25 * MIN + 10);
   e.beginBreak();
-  e._advance(10 * 60000 + 10);
-  e._advance(30 * 1000 + 10);            // 爆炸
-  e._advance(31 * 1000);                 // 第二只
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 爆炸
+  e._advance(31 * 1000);                   // 第二只
   ok(e.snapshot().evilCount === 2, '两只邪番茄');
   e.startWork();
   ok(e.snapshot().evilCount === 2, '开工不驱散');
-  e._advance(25 * 60000 + 10);
-  ok(e.snapshot().evilCount === 1, '完成一轮驱散一只');
+  e._advance(25 * MIN + 10);
+  ok(e.snapshot().evilCount === 1, '完成一个番茄驱散一只');
 }
 
-section('进化：2→L2 3→L3 5→L4 单日8周期→L5，爆炸降级');
+section('进化：2→L2 3→L3 5→L4 单日8番茄→L5，爆炸降级');
 {
-  const e = makeEngine(false);
+  const e = makeEngine(false, { sessionTotal: 480 });
   e.data.stats.level = 1;
   for (let i = 0; i < 8; i++) {
-    e.startWork();
-    e._advance(25 * 60000 + 10);
+    e.startWork();                          // 待命/宽限内开启（时段用完自动开新时段）
+    e._advance(25 * MIN + 10);
     e.beginBreak();
-    e.skipBreak();                        // 直接宽限
-    e.startWork();                        // 宽限内开工，避免爆炸打断连续
+    e.skipBreak();                          // 跳过休息 → 宽限（或时段完成待命）
     if (i === 1) ok(e.snapshot().level === 2, '连续 2 → L2 幼苗');
     if (i === 2) ok(e.snapshot().level === 3, '连续 3 → L3 成熟');
     if (i === 4) ok(e.snapshot().level === 4, '连续 5 → L4 发光体');
-    if (i === 7) ok(e.snapshot().level === 5, '单日 8 周期且无爆炸 → L5 传说体');
+    if (i === 7) ok(e.snapshot().level === 5, '单日 8 番茄且无爆炸 → L5 传说体');
   }
   // 引爆一次降级
-  e._advance(25 * 60000 + 10);            // 第 9 轮完成
+  e.startWork();
+  e._advance(25 * MIN + 10);
   e.beginBreak();
-  e._advance(10 * 60000 + 10);
+  e._advance(5 * MIN + 10);
   e._advance(30 * 1000 + 10);
   ok(e.snapshot().level === 4, 'L5 爆炸降为 L4');
   ok(e.snapshot().phase === 'exploded', '爆炸态');
 }
 
-section('手动结束：第二轮 15 分钟处手动结束 → 按比例入池');
+section('手动结束：番茄未满不计完成；延长段按实际时长入池');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);           // 第一轮完成
-  e.continueWork();
-  e._advance(15 * 60000);                // 第二轮进行到 15 分钟
+  e._advance(15 * MIN);
   e.endRound();
-  const s = e.snapshot();
+  let s = e.snapshot();
   ok(s.phase === 'choice', '手动结束进入选择面板');
-  ok(s.reservePool === 4.5, '(25+15-25)×0.3=4.5 分钟入池，实际 ' + s.reservePool);
-  ok(s.dailyCompleted === 1, '手动结束轮不计完成数');
+  ok(s.reservePool === 0, '番茄未满 25 分钟不产生储备');
+  ok(s.dailyCompleted === 0, '手动结束不计完成数');
+
+  const e2 = makeEngine(false);
+  e2.startWork();
+  e2._advance(25 * MIN + 10);
+  e2.extendWork();
+  e2._advance(2 * MIN);                   // 延长段进行到 2 分钟手动结束
+  e2.endRound();
+  s = e2.snapshot();
+  ok(s.reservePool === 2, '手动结束延长段按实际 2 分钟 1:1 入池，实际 ' + s.reservePool);
 }
 
 section('暂停超时：自动失效进休息');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(5 * 60000);
+  e._advance(5 * MIN);
   e.pauseWork();
   ok(e.snapshot().phase === 'paused', '暂停态');
-  e._advance(121 * 1000);                // 超过 2 分钟
+  e._advance(121 * 1000);                 // 超过 2 分钟
   const s = e.snapshot();
   ok(s.phase === 'break', '暂停超时进入休息');
-  ok(s.reservePool === 0, '未满基准不产生储备');
+  ok(s.reservePool === 0, '未满番茄不产生储备');
 }
 
 section('储备池上限 30 分钟');
 {
-  const e = makeEngine(false);
-  e.rt.sessionWorkMs = (25 + 100) * 60000;  // 模拟会话 125 分钟
-  e._bankSessionGain();
-  ok(e.data.stats.reservePool === 30, '入池封顶 30 分钟，实际 ' + e.data.stats.reservePool);
+  const e = makeEngine(false, { sessionTotal: 480 });
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  for (let i = 0; i < 7; i++) {
+    e.extendWork();
+    e._advance(5 * MIN + 10);
+  }
+  ok(e.snapshot().reservePool === 30, '延长 7 次封顶 30 分钟，实际 ' + e.snapshot().reservePool);
 }
 
-section('储备过期：24 小时整池清零');
+section('旧数据迁移：work 归一 / 补全新配置 / 储备标量转条目');
 {
-  const e = makeEngine(false);
-  e.rt.sessionWorkMs = 50 * 60000;
-  e._bankSessionGain();
-  ok(e.data.stats.reservePool === 7.5, '先入池 7.5');
-  e._advance(24 * 3600000 + 1000);
-  ok(e.data.stats.reservePool === 0, '24 小时后过期清零');
+  const store = {
+    load() {
+      return {
+        config: { work: 45, break: 10, grace: 30, sound: true, theme: 'dark', demo: false, dnd: false },
+        stats: { level: 1, consecutive: 0, reservePool: 7.5, reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+        daily: { date: realToday(), completed: 0, exploded: 0 },
+        history: [], continueEvents: [], recentTasks: []
+      };
+    },
+    save() {}, clear() {}
+  };
+  let t = 1000000000000;
+  const e = new Engine(store, () => t);
+  ok(e.data.config.work === 25, '旧 work 45 → 固定 25');
+  ok(e.data.config.break === 10, '已存的短休息时长保留');
+  ok(e.data.config.sessionTotal === 90 && e.data.config.longBreak === 30, '补全 sessionTotal=90 / longBreak=30');
+  ok(e.data.stats.reserveEntries.length === 1 && e.data.stats.reserveEntries[0].min === 7.5, '旧储备标量迁移为条目');
+  ok(e.snapshot().reservePool === 7.5, '迁移后当天有效值 1:1 = 7.5');
 }
 
 section('日切：今日计数重置，连续保留');
 {
   const e = makeEngine(false);
   e.startWork();
-  e._advance(25 * 60000 + 10);
-  e.data.daily.date = '2026-10-14';       // 模拟昨天
+  e._advance(25 * MIN + 10);
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  e.data.daily.date = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
   e._advance(1000);
   const s = e.snapshot();
   ok(s.dailyCompleted === 0 && s.consecutive === 1, '日切清今日计数、保留连续');
@@ -193,7 +335,6 @@ section('日切：今日计数重置，连续保留');
 section('波峰判定与 7 天门槛');
 {
   const e = makeEngine(false);
-  // 用真实本地时间构造：每天 10 点 4 次「继续」，14 点仅 1 天 1 次
   const mk = (daysAgo, hour) => {
     const d = new Date(e._now());
     d.setDate(d.getDate() - daysAgo);
@@ -212,15 +353,24 @@ section('波峰判定与 7 天门槛');
   ok(e.computePeaks().ready === false, '数据不足 7 天不就绪');
 }
 
-section('演示加速：1 秒 = 1 分钟');
+section('演示加速：1 秒 = 1 分钟，选择超时 10 秒');
 {
   const e = makeEngine(true);
   e.startWork();
-  e._advance(10 * 1000);                  // 真实 10 秒
+  e._advance(10 * 1000);
   const rem = e.snapshot().remainingMs;
-  ok(Math.abs(rem - 15 * 60000) < 60000, '10 秒虚拟 10 分钟，剩约 15 分钟，实际 ' + rem);
+  ok(Math.abs(rem - 15 * MIN) < MIN, '10 秒虚拟 10 分钟，剩约 15 分钟，实际 ' + rem);
   e._advance(16 * 1000);
-  ok(e.snapshot().phase === 'choice', '26 秒（虚拟 26 分钟）完成一轮');
+  ok(e.snapshot().phase === 'choice', '26 秒（虚拟 26 分钟）完成一个番茄');
+  e._advance(11 * 1000);
+  ok(e.snapshot().phase === 'break', '演示 10 秒未选择 → 自动收工休息');
+  // 演示下的延长
+  const e2 = makeEngine(true);
+  e2.startWork();
+  e2._advance(26 * 1000);
+  e2.extendWork();
+  e2._advance(5 * 1000 + 100);
+  ok(e2.snapshot().phase === 'choice' && e2.snapshot().reservePool === 5, '演示延长 5 秒（虚拟 5 分钟）→ 储备 5');
 }
 
 /* ---------- 汇总 ---------- */

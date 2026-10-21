@@ -111,6 +111,10 @@ function createTimerWindow() {
   if (winState.timer) { opts.x = winState.timer.x; opts.y = winState.timer.y; }
   timerWin = new BrowserWindow(opts);
   timerWin.loadURL(R('timer/timer.html'));
+  // 页面加载完成晚于引擎初始广播，补推一次当前状态，避免初始渲染空白
+  timerWin.webContents.on('did-finish-load', () => {
+    if (engine) timerWin.webContents.send('badbad:state', engine.snapshot());
+  });
   timerWin.on('moved', () => {
     if (timerWin.isMinimized()) return;
     const b = timerWin.getBounds();
@@ -124,14 +128,21 @@ function createTimerWindow() {
 }
 
 function createMiniWindow() {
-  miniWin = new BrowserWindow({
+  const opts = {
     width: 116, height: 128,
     frame: false, transparent: true, resizable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
-  });
+  };
+  if (winState.mini) { opts.x = winState.mini.x; opts.y = winState.mini.y; }
+  miniWin = new BrowserWindow(opts);
   miniWin.loadURL(R('mini/mini.html'));
   miniWin.setIgnoreMouseEvents(false);
+  // 补推初始状态：idle 相位下引擎不会周期广播，mini 需拿到首帧才能显示番茄状态图标
+  miniWin.webContents.on('did-finish-load', () => {
+    if (engine) miniWin.webContents.send('badbad:state', engine.snapshot());
+  });
+  clampToScreen(miniWin);
 }
 
 function createOverlay() {
@@ -249,7 +260,7 @@ function setupIPC() {
       case 'resume-work': engine.resumeWork(); break;
       case 'end-round': engine.endRound(); break;
       case 'skip-break': engine.skipBreak(); break;
-      case 'continue-work': engine.continueWork(); break;
+      case 'extend-work': engine.extendWork(); break;
       case 'begin-break': engine.beginBreak(); break;
       case 'set-task': engine.setTask(payload); break;
       case 'set-config': engine.setConfig(payload.key, payload.value); break;
@@ -258,6 +269,20 @@ function setupIPC() {
       case 'evil-clicked': engine.evilClicked(); break;
       case 'minimize-timer': minimizeTimer(); break;
       case 'restore-timer': restoreTimer(); break;
+      case 'mini-drag-move':
+        // 自实现拖动：渲染层传增量，主进程移动窗口（避免 app-region:drag 吞点击）
+        if (miniWin && !miniWin.isDestroyed() && payload) {
+          const b = miniWin.getBounds();
+          miniWin.setPosition(Math.round(b.x + payload.dx), Math.round(b.y + payload.dy), false);
+        }
+        break;
+      case 'mini-drag-end':
+        if (miniWin && !miniWin.isDestroyed()) {
+          const b = miniWin.getBounds();
+          winState.mini = { x: b.x, y: b.y };
+          saveWinState();
+        }
+        break;
       case 'open-panel': openPanel(); break;
       case 'export-json': exportData('json'); break;
       case 'export-csv': exportData('csv'); break;

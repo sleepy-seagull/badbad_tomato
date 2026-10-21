@@ -1,8 +1,13 @@
 /* ============================================================
  * badbad_tomato 核心引擎（纯逻辑，无 Electron 依赖）
- * 移植自 prototype.html 已验证的状态机，按 PRD 审查结论统一规则：
- *  - 手动结束 / 暂停超时：已完成的「继续」轮次超额按 1:0.3 入池
- *  - 储备过期：自最后一笔积累起 24h（演示模式 2 分钟），整池清零
+ * 经典番茄钟 + 邪恶机制（2026-10 规则重构）：
+ *  - 番茄时间固定 25 分钟 → 选择：延长（赚储备）/ 收工休息
+ *  - 短休息 5 分钟；每连续 4 个番茄后长休息（15~30 分钟，默认 30）
+ *  - 用户设定的「总时长」= 连续使用番茄工作法的计划时长（含休息），
+ *    如 90 分钟 = (25 工作 + 5 休息) × 3；收尾不足一轮的番茄自动截断
+ *  - 延长奖励：25 分钟结束后主动「延长」，延长时间 1:1 计入休息储备
+ *    （当天）；隔天使用折半（1:0.5）；自最后一笔积累起 24h 过期（演示 2 分钟）
+ *  - 选择面板超时未操作（60 秒，演示 10 秒）自动收工休息
  *  - 连续完成跨天累计；波峰判定 >= 日均 1.5 倍（24 桶均值）
  * phase: idle | work | paused | choice | break | grace | exploded
  * ============================================================ */
@@ -13,9 +18,11 @@
   'use strict';
 
   const LEVEL_NAMES = ['', '种子', '幼苗', '成熟', '发光体', '传说体'];
+  const EXTEND_MIN = 5;            // 每次延长的时长（分钟）
+  const LONG_EVERY = 4;            // 每连续 N 个番茄 → 长休息
   const RESERVE_CAP = 30;          // 储备池上限（分钟）
-  const RESERVE_RATIO = 0.3;       // 1:0.3 累计比例
-  const EVIL_MAX = 8;              // 邪番茄繁衍上限
+  const STALE_RATIO = 0.5;        // 隔天储备折算比例 1:0.5
+  const EVIL_MAX = 8;             // 邪番茄繁衍上限
   const HISTORY_CAP = 2000;
   const EVENTS_CAP = 500;
 
@@ -31,14 +38,20 @@
       this.now = now || (() => Date.now());
       this.store = store;
       this.data = store.load();
+      this._normalizeData();
       this._listeners = {};
       // 运行时状态（不持久化）
       this.rt = {
         phase: 'idle',
-        remainingMs: (this.data.config.work || 25) * 60000,
-        totalMs: (this.data.config.work || 25) * 60000,
-        sessionWorkMs: 0,     // 本次会话累计工作毫秒（跨「继续」）
-        sessionBanked: 0,     // 已入池的储备（分钟）
+        remainingMs: this.data.config.sessionTotal * 60000,
+        totalMs: this.data.config.sessionTotal * 60000,
+        sessionRemainingMs: 0,    // 本次时段剩余毫秒（虚拟时间）
+        sessionPomodoros: 0,      // 本次时段已完成番茄数
+        sessionWorkMs: 0,         // 本次时段累计工作毫秒
+        segmentKind: 'pomodoro',  // 当前工作段：pomodoro | extension
+        breakKind: 'short',       // 当前休息类型：short | long
+        breakIntendedMs: 0,       // 本次休息计划消耗时段的毫秒数
+        choiceDeadline: 0,        // 选择面板自动收工时刻（真实时间戳）
         taskLabel: '',
         lastTick: this.now(),
         pauseDeadline: 0,
@@ -47,6 +60,24 @@
         notifiedChoice: false
       };
       this._rolloverIfNeeded();
+    }
+
+    /* 兼容旧数据 / 补全新配置（番茄时长固定 25 分钟） */
+    _normalizeData() {
+      const c = this.data.config;
+      c.work = 25;
+      if (typeof c.break !== 'number') c.break = 5;
+      if (typeof c.longBreak !== 'number') c.longBreak = 30;
+      if (typeof c.sessionTotal !== 'number' || c.sessionTotal < 15) c.sessionTotal = 90;
+      if (typeof c.grace !== 'number') c.grace = 30;
+      const st = this.data.stats;
+      if (!Array.isArray(st.reserveEntries)) {
+        st.reserveEntries = [];
+        if (typeof st.reservePool === 'number' && st.reservePool > 0) {
+          st.reserveEntries.push({ min: st.reservePool, ts: this.now() });
+        }
+      }
+      st.reservePool = 0; // 旧标量退役，现按条目动态折算
     }
 
     /* ---------- 事件系统 ---------- */
@@ -60,34 +91,42 @@
 
     /* ---------- 快照（渲染层唯一数据源） ---------- */
     snapshot() {
+      const st = this.rt;
       return {
-        phase: this.rt.phase,
-        remainingMs: Math.max(0, Math.round(this.rt.remainingMs)),
-        totalMs: this.rt.totalMs,
-        sessionWorkMin: r1(this.rt.sessionWorkMs / 60000),
-        taskLabel: this.rt.taskLabel,
+        phase: st.phase,
+        remainingMs: Math.max(0, Math.round(st.remainingMs)),
+        totalMs: st.totalMs,
+        sessionWorkMin: r1(st.sessionWorkMs / 60000),
+        sessionRemainingMin: r1(st.sessionRemainingMs / 60000),
+        sessionPomodoros: st.sessionPomodoros,
+        nextBreakLong: st.sessionPomodoros > 0 && st.sessionPomodoros % LONG_EVERY === 0,
+        inExtension: st.phase === 'work' && st.segmentKind === 'extension',
+        breakKind: st.breakKind,
+        taskLabel: st.taskLabel,
         level: this.data.stats.level,
         levelName: LEVEL_NAMES[this.data.stats.level],
         consecutive: this.data.stats.consecutive,
         evilCount: this.data.stats.evilCount,
         evilSlots: this.data.stats.evilSlots.slice(),
-        reservePool: this.data.stats.reservePool,
+        reservePool: this._effectiveReserve(),
         reserveExpireAt: this.data.stats.reserveExpireAt,
         dailyCompleted: this.data.daily.completed,
         dailyExploded: this.data.daily.exploded,
         config: Object.assign({}, this.data.config),
         recentTasks: this.data.recentTasks.slice(),
         rev: this.rt.rev,
-        version: 1
+        version: 2
       };
     }
 
     getPanelData() {
+      const stats = Object.assign({}, this.data.stats);
+      stats.reservePool = this._effectiveReserve();
       return {
         history: this.data.history.slice(-200),
         continueEvents: this.data.continueEvents.slice(-EVENTS_CAP),
         recentTasks: this.data.recentTasks.slice(),
-        stats: Object.assign({}, this.data.stats),
+        stats: stats,
         daily: Object.assign({}, this.data.daily),
         config: Object.assign({}, this.data.config),
         rev: this.rt.rev
@@ -118,13 +157,19 @@
         if (now >= st.pauseDeadline) this._failPaused();
       }
 
+      // 选择面板超时：自动收工休息（真实时间 60 秒 / 演示 10 秒）
+      if (st.phase === 'choice' && st.choiceDeadline && now >= st.choiceDeadline) {
+        this._ui('toast', { msg: '超时未选择 · 自动收工休息', kind: 'warn' });
+        this._beginBreakInternal(true);
+      }
+
       // 邪番茄繁衍（真实间隔 30s，演示 0.5s）
       if (st.phase === 'exploded' && now >= st.nextSpawnAt && !this.data.config.dnd) {
         this._spawnEvil();
       }
       // 储备过期
-      if (this.data.stats.reservePool > 0 && this.data.stats.reserveExpireAt && now >= this.data.stats.reserveExpireAt) {
-        this.data.stats.reservePool = 0;
+      if (this.data.stats.reserveEntries.length > 0 && this.data.stats.reserveExpireAt && now >= this.data.stats.reserveExpireAt) {
+        this.data.stats.reserveEntries = [];
         this.data.stats.reserveExpireAt = 0;
         this._ui('toast', { msg: '休息储备已过期（鼓励当日积累当日使用）', kind: 'warn' });
         this._state(); this._save();
@@ -154,6 +199,7 @@
       this.rt.taskLabel = String(label || '').trim().slice(0, 12);
     }
 
+    /* 开始工作：idle/exploded 开启新时段；grace 内续接当前时段（下一番茄） */
     startWork() {
       const st = this.rt;
       if (!['idle', 'grace', 'exploded'].includes(st.phase)) return;
@@ -163,15 +209,21 @@
         this.data.recentTasks = this.data.recentTasks.slice(0, 6);
         this._bump();
       }
+      if (st.phase !== 'grace' || st.sessionRemainingMs <= 0) {
+        // 新时段：总时长 = 计划的连续番茄工作法时长（含休息）
+        st.sessionRemainingMs = this.data.config.sessionTotal * 60000;
+        st.sessionPomodoros = 0;
+        st.sessionWorkMs = 0;
+      }
       st.phase = 'work';
-      st.totalMs = this.data.config.work * 60000;
+      st.segmentKind = 'pomodoro';
+      st.totalMs = Math.min(this.data.config.work * 60000, st.sessionRemainingMs);
       st.remainingMs = st.totalMs;
-      if (st.sessionWorkMs === 0) st.sessionBanked = 0;
       st.notifiedChoice = false;
       this._ui('sound', { name: 'start' });
       this._state(); this._save();
       if (this.data.stats.evilCount > 0) {
-        this._ui('toast', { msg: '带着 ' + this.data.stats.evilCount + ' 只邪番茄作战，完成周期可驱散一只', kind: 'warn', dur: 3600 });
+        this._ui('toast', { msg: '带着 ' + this.data.stats.evilCount + ' 只邪番茄作战，完成番茄可驱散一只', kind: 'warn', dur: 3600 });
       }
     }
 
@@ -198,63 +250,67 @@
       this._onWorkSegmentEnd(false);
     }
 
-    /* 休息中提前结束 → 直接进入宽限期 */
+    /* 休息中提前结束 → 结算并进入宽限/收工 */
     skipBreak() {
       if (this.rt.phase !== 'break') return;
-      this._enterGrace();
+      this._finishBreak();
     }
 
-    continueWork() {
+    /* 选择面板：延长专注（延长时间 1:1 入休息储备） */
+    extendWork() {
       const st = this.rt;
       if (st.phase !== 'choice') return;
-      // 波峰节律数据源：记录实际会话分钟与任务标签（PRD 数据表口径）
-      this.data.continueEvents.push({
-        ts: this.now(),
-        minutes: Math.max(1, Math.round(st.sessionWorkMs / 60000)),
-        task: st.taskLabel || ''
-      });
-      this.data.continueEvents = this.data.continueEvents.slice(-EVENTS_CAP);
       st.phase = 'work';
-      st.totalMs = this.data.config.work * 60000;
+      st.segmentKind = 'extension';
+      st.totalMs = Math.min(EXTEND_MIN * 60000, st.sessionRemainingMs);
       st.remainingMs = st.totalMs;
+      st.notifiedChoice = false;
       this._bump();
-      this._schedulePeakReminder();
       this._ui('sound', { name: 'start' });
       this._state(); this._save();
     }
 
+    /* 选择面板：收工休息（短休息 / 每 4 番茄长休息，叠加储备） */
     beginBreak() {
-      const st = this.rt;
-      if (st.phase !== 'choice') return;
-      this._beginBreak(true);
+      if (this.rt.phase !== 'choice') return;
+      this._beginBreakInternal(true);
     }
 
     setConfig(key, val) {
-      const allowed = ['work', 'break', 'grace', 'sound', 'theme', 'demo', 'dnd'];
+      const allowed = ['work', 'break', 'longBreak', 'grace', 'sessionTotal', 'sound', 'theme', 'demo', 'dnd'];
       if (!allowed.includes(key)) return;
+      if (key === 'work') val = 25; // 番茄时间固定
+      if (key === 'break') val = Math.min(15, Math.max(5, Number(val) || 5));
+      if (key === 'longBreak') val = Math.min(30, Math.max(15, Number(val) || 30));
+      if (key === 'sessionTotal') val = Math.min(480, Math.max(15, Number(val) || 90));
       this.data.config[key] = val;
       if (key === 'dnd' && val) this.rt.nextSpawnAt = 0; // 免打扰：停止繁衍（超时仍记录）
       if (key === 'demo') this.rt.lastTick = this.now(); // 防止切速瞬跳
-      if (['work', 'break', 'grace'].includes(key)) this._bump();
+      if (key === 'sessionTotal' && this.rt.phase === 'idle') {
+        this.rt.totalMs = this.rt.remainingMs = val * 60000; // 待机预览
+      }
+      if (['break', 'longBreak', 'grace', 'sessionTotal'].includes(key)) this._bump();
       this._state(); this._save();
     }
 
     clearData() {
       this.data = {
-        config: { work: 25, break: 10, grace: 30, sound: true, theme: 'dark', demo: false, dnd: false },
-        stats: { level: 1, consecutive: 0, reservePool: 0, reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+        config: { work: 25, break: 5, longBreak: 30, grace: 30, sessionTotal: 90, sound: true, theme: 'dark', demo: false, dnd: false },
+        stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
         daily: { date: todayStr(), completed: 0, exploded: 0 },
         history: [], continueEvents: [], recentTasks: []
       };
       this.store.clear();
       const st = this.rt;
-      st.phase = 'idle'; st.sessionWorkMs = 0; st.sessionBanked = 0;
-      st.totalMs = 25 * 60000; st.remainingMs = st.totalMs; st.taskLabel = '';
-      st.nextSpawnAt = 0;
+      st.phase = 'idle';
+      st.sessionRemainingMs = 0; st.sessionPomodoros = 0; st.sessionWorkMs = 0;
+      st.totalMs = 90 * 60000; st.remainingMs = st.totalMs; st.taskLabel = '';
+      st.nextSpawnAt = 0; st.choiceDeadline = 0; st.segmentKind = 'pomodoro';
       this._bump(); this._state();
     }
 
-    /* 演示数据：模拟 7 天典型节律（上午 9-11、下午 15-17 高频） */
+    /* 演示数据：模拟 7 天典型节律（上午 9-11、下午 15-17 高频）；全部打 demo 标记，
+       与真实使用数据隔离，不污染波峰节律统计与提醒 */
     loadDemoRhythm() {
       const weights = { 8: 1, 9: 3, 10: 4, 11: 3, 13: 1, 14: 2, 15: 4, 16: 3, 17: 1, 19: 1, 20: 2, 21: 2, 22: 1 };
       const now = this.now();
@@ -265,7 +321,7 @@
             if (Math.random() < 0.6) {
               const ts = now - day * 864e5 - (h - new Date(now).getHours()) * 3600000 + (Math.random() - 0.5) * 1800000;
               if (ts < now && ts > now - 7 * 864e5) {
-                this.data.continueEvents.push({ ts, minutes: 25, task: '演示' });
+                this.data.continueEvents.push({ ts, minutes: 25, task_label: '演示', evil_count: 0, demo: true });
               }
             }
           }
@@ -274,7 +330,7 @@
       this.data.continueEvents = this.data.continueEvents.slice(-EVENTS_CAP);
       this._bump();
       this._schedulePeakReminder();
-      this._ui('toast', { msg: '已载入 7 天演示数据 · 查看波峰分布', kind: 'good' });
+      this._ui('toast', { msg: '已载入 7 天演示数据 · 查看波峰分布（不计入真实统计）', kind: 'good' });
       this._state(); this._save();
     }
 
@@ -283,69 +339,127 @@
     /* ---------- 核心流程（内部） ---------- */
     _onWorkSegmentEnd(auto) {
       const st = this.rt;
-      st.sessionWorkMs += Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      const elapsed = Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      st.sessionWorkMs += elapsed;
+      st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - elapsed);
+      const wasPomodoro = st.segmentKind === 'pomodoro';
 
-      if (auto) {
+      if (wasPomodoro && auto) {
+        // 一个番茄完成（含收尾截断的番茄）
         this._rolloverIfNeeded();
+        st.sessionPomodoros++;
         this.data.daily.completed++;
         this.data.stats.consecutive++;
-        if (this.data.stats.evilCount > 0) this._clearOneEvil();
+        const evilBefore = this.data.stats.evilCount; // 归因：本轮番茄是在几只邪番茄压力下完成的
+        if (evilBefore > 0) this._clearOneEvil();
         this._checkLevelUp();
+        const segMin = Math.max(1, Math.round(st.totalMs / 60000));
         this.data.history.push({
           type: 'complete', ts: this.now(),
-          minutes: Math.round(this.data.config.work), task: st.taskLabel, level: this.data.stats.level
+          minutes: segMin, task: st.taskLabel, level: this.data.stats.level
         });
         this.data.history = this.data.history.slice(-HISTORY_CAP);
+        // 波峰节律数据源：番茄完成时刻（演示周期打 demo 标记，不计入真实波峰统计）
+        const evt = {
+          ts: this.now(),
+          minutes: segMin,
+          task_label: st.taskLabel || '',
+          evil_count: evilBefore
+        };
+        if (this.data.config.demo) evt.demo = true;
+        this.data.continueEvents.push(evt);
+        this.data.continueEvents = this.data.continueEvents.slice(-EVENTS_CAP);
         this._bump();
+        this._schedulePeakReminder();
         this._ui('sound', { name: 'workDone' });
         this._ui('shake');
-      } else {
-        this._ui('toast', { msg: '本轮手动结束 · 本轮未满基准不计入完成', kind: '' });
+      } else if (!wasPomodoro) {
+        // 延长段结束：延长时间 1:1 入储备（手动结束按实际时长）
+        this._bankExtendGain(elapsed / 60000);
+        if (auto) this._ui('sound', { name: 'workDone' });
+      } else if (!auto) {
+        this._ui('toast', { msg: '本轮手动结束 · 未满 25 分钟不计入完成', kind: '' });
       }
-      this._bankSessionGain();
-      this._enterChoice();
+
+      if (st.sessionRemainingMs <= 0) this._sessionComplete();
+      else this._enterChoice(wasPomodoro && auto);
       this._save();
     }
 
     _failPaused() {
       const st = this.rt;
-      st.sessionWorkMs += Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
-      this._bankSessionGain();
+      const elapsed = Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      st.sessionWorkMs += elapsed;
+      st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - elapsed);
+      if (st.segmentKind === 'extension') this._bankExtendGain(elapsed / 60000);
       this._ui('toast', { msg: '暂停超时，本轮自动失效，进入休息', kind: 'warn' });
       st.phase = 'choice';
-      this._beginBreak(true);
+      this._beginBreakInternal(true);
     }
 
-    _enterChoice() {
+    _enterChoice(notify) {
       const st = this.rt;
       st.phase = 'choice';
       st.remainingMs = 0;
+      st.choiceDeadline = this.now() + (this.data.config.demo ? 10000 : 60000);
       this._state();
-      if (!st.notifiedChoice) {
+      if (notify && !st.notifiedChoice) {
         st.notifiedChoice = true;
-        this._notify('本轮番茄完成！', '已连续工作 ' + r1(st.sessionWorkMs / 60000) + ' 分钟，回来做个选择：继续工作还是休息？');
+        this._notify('25 分钟到了！', '状态好可以延长（延长 = 赚休息），或收工休息');
       }
     }
 
-    _beginBreak(withToast) {
+    _beginBreakInternal(withToast) {
       const st = this.rt;
-      const pool = this.data.stats.reservePool;
-      const breakMin = this.data.config.break + pool;
-      this.data.stats.reservePool = 0;
-      this.data.stats.reserveExpireAt = 0;
+      const eff = this._effectiveReserve();
+      const isLong = st.sessionPomodoros > 0 && st.sessionPomodoros % LONG_EVERY === 0;
+      const intended = isLong ? this.data.config.longBreak : this.data.config.break;
+      st.breakKind = isLong ? 'long' : 'short';
+      st.breakIntendedMs = intended * 60000;
       st.sessionWorkMs = 0;
-      st.sessionBanked = 0;
       st.phase = 'break';
-      st.totalMs = breakMin * 60000;
+      st.totalMs = (intended + eff) * 60000;
       st.remainingMs = st.totalMs;
+      st.choiceDeadline = 0;
+      this.data.stats.reserveEntries = [];
+      this.data.stats.reserveExpireAt = 0;
       this._bump();
       this._state(); this._save();
-      if (withToast) this._ui('toast', { msg: '休息 ' + breakMin + ' 分钟（含储备 ' + r1(pool) + ' 分钟）', kind: 'good' });
+      if (withToast) {
+        this._ui('toast', {
+          msg: (isLong ? '长休息 ' : '休息 ') + r1(intended + eff) + ' 分钟' + (eff > 0 ? '（含储备 ' + eff + ' 分钟）' : ''),
+          kind: 'good'
+        });
+      }
     }
 
     _onBreakComplete() {
       this._ui('sound', { name: 'breakDone' });
-      this._enterGrace();
+      this._finishBreak();
+    }
+
+    /* 休息结束/跳过：消耗计划休息份额，判定时段是否收工 */
+    _finishBreak() {
+      const st = this.rt;
+      st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - Math.min(st.breakIntendedMs, st.sessionRemainingMs));
+      if (st.sessionRemainingMs <= 0) this._sessionComplete();
+      else this._enterGrace();
+    }
+
+    _sessionComplete() {
+      const st = this.rt;
+      st.phase = 'idle';
+      st.sessionRemainingMs = 0;
+      st.sessionPomodoros = 0;
+      st.sessionWorkMs = 0;
+      st.notifiedChoice = false;
+      st.choiceDeadline = 0;
+      st.totalMs = this.data.config.sessionTotal * 60000;
+      st.remainingMs = st.totalMs;
+      this._bump();
+      this._ui('toast', { msg: '计划时长用完 · 本次番茄工作法完成！', kind: 'good' });
+      this._notify('本次番茄工作法完成！', '计划时长已用完，番茄安全收工，随时可以开始下一段。');
+      this._state(); this._save();
     }
 
     _enterGrace() {
@@ -369,8 +483,10 @@
       this.data.history.push({ type: 'explode', ts: this.now(), minutes: 0, task: st.taskLabel, level: this.data.stats.level });
       this.data.history = this.data.history.slice(-HISTORY_CAP);
       st.sessionWorkMs = 0;
-      st.sessionBanked = 0;
+      st.sessionRemainingMs = 0;
+      st.sessionPomodoros = 0;
       st.notifiedChoice = false;
+      st.choiceDeadline = 0;
       this._bump();
       this._ui('sound', { name: 'explode' });
       this._ui('shake');
@@ -382,26 +498,34 @@
       this._state(); this._save();
     }
 
-    /* ---------- 储备累计（时间累计制核心） ---------- */
-    _bankSessionGain() {
-      const st = this.rt;
-      const sessionMin = st.sessionWorkMs / 60000;
-      const eligible = Math.max(0, sessionMin - this.data.config.work);
-      const target = r1(eligible * RESERVE_RATIO);
-      const newGain = r1(target - st.sessionBanked);
-      if (newGain <= 0) return;
-      const before = this.data.stats.reservePool;
-      this.data.stats.reservePool = r1(Math.min(RESERVE_CAP, before + newGain));
-      st.sessionBanked = target;
-      const actual = r1(this.data.stats.reservePool - before);
-      if (actual > 0) {
-        this._ui('float', { text: '+' + actual + ' 分钟储备' });
-        this._ui('sound', { name: 'reserveGain' });
-        this.data.stats.reserveExpireAt = this.now() + (this.data.config.demo ? 120000 : 24 * 3600000);
+    /* ---------- 延长奖励（1:1 当天累计 / 隔天折半） ---------- */
+    _bankExtendGain(min) {
+      min = r1(min);
+      if (min <= 0) return;
+      const room = r1(RESERVE_CAP - this._effectiveReserve());
+      const gain = r1(Math.min(min, room));
+      if (gain <= 0) {
+        this._ui('toast', { msg: '储备池已满（' + RESERVE_CAP + ' 分钟）', kind: 'warn' });
+        return;
       }
-      if (this.data.stats.reservePool >= RESERVE_CAP) {
+      this.data.stats.reserveEntries.push({ min: gain, ts: this.now() });
+      this.data.stats.reserveExpireAt = this.now() + (this.data.config.demo ? 120000 : 24 * 3600000);
+      this._ui('float', { text: '+' + gain + ' 分钟储备' });
+      this._ui('sound', { name: 'reserveGain' });
+      if (this._effectiveReserve() >= RESERVE_CAP) {
         this._ui('toast', { msg: '储备池已满（' + RESERVE_CAP + ' 分钟）', kind: 'warn' });
       }
+    }
+
+    /* 储备有效值：当天条目 1:1，隔天条目折半 */
+    _effectiveReserve(now) {
+      now = now || this.now();
+      const t = todayStr(new Date(now));
+      let sum = 0;
+      this.data.stats.reserveEntries.forEach(e => {
+        sum += todayStr(new Date(e.ts)) === t ? e.min : e.min * STALE_RATIO;
+      });
+      return r1(sum);
     }
 
     /* ---------- 邪番茄 ---------- */
@@ -450,10 +574,10 @@
       }
     }
 
-    /* ---------- 波峰节律 ---------- */
+    /* ---------- 波峰节律（仅统计真实使用数据，演示/测试周期不计入） ---------- */
     computePeaks(nowMs) {
       const now = nowMs || this.now();
-      const evts = this.data.continueEvents.filter(e => now - e.ts < 7 * 864e5);
+      const evts = this.data.continueEvents.filter(e => !e.demo && now - e.ts < 7 * 864e5);
       const buckets = new Array(24).fill(0);
       const daySet = {};
       evts.forEach(e => {
@@ -502,9 +626,10 @@
     restore() {
       const st = this.rt;
       st.phase = 'idle';
-      st.totalMs = this.data.config.work * 60000;
+      st.totalMs = this.data.config.sessionTotal * 60000;
       st.remainingMs = st.totalMs;
-      st.sessionWorkMs = 0; st.sessionBanked = 0;
+      st.sessionRemainingMs = 0; st.sessionPomodoros = 0; st.sessionWorkMs = 0;
+      st.choiceDeadline = 0;
       // 恢复上次爆炸现场：邪番茄仍在，必须完成周期驱散
       if (this.data.stats.evilCount > 0 && this.data.stats.evilSlots.length > 0) {
         st.phase = 'exploded';
@@ -514,8 +639,8 @@
         this._ui('toast', { msg: '上次爆炸的 ' + this.data.stats.evilCount + ' 只邪番茄还在！完成周期驱散它们', kind: 'evil', dur: 4000 });
       }
       // 恢复未过期的储备
-      if (this.data.stats.reservePool > 0 && this.data.stats.reserveExpireAt && this.data.stats.reserveExpireAt <= this.now()) {
-        this.data.stats.reservePool = 0;
+      if (this.data.stats.reserveEntries.length > 0 && this.data.stats.reserveExpireAt && this.data.stats.reserveExpireAt <= this.now()) {
+        this.data.stats.reserveEntries = [];
         this.data.stats.reserveExpireAt = 0;
       }
       this._schedulePeakReminder();
@@ -525,5 +650,7 @@
 
   Engine.LEVEL_NAMES = LEVEL_NAMES;
   Engine.RESERVE_CAP = RESERVE_CAP;
+  Engine.EXTEND_MIN = EXTEND_MIN;
+  Engine.LONG_EVERY = LONG_EVERY;
   return Engine;
 });

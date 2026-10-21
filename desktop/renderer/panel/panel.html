@@ -205,7 +205,7 @@
     <!-- 波峰节律 -->
     <div class="tab-page" data-page="rhythm">
       <div class="section-card">
-        <div class="section-title">「继续工作」分布 · 近 7 天</div>
+        <div class="section-title">番茄完成分布 · 近 7 天</div>
         <div class="chart-box" id="chartBox"></div>
         <div class="chart-x"></div>
       </div>
@@ -217,12 +217,16 @@
     <div class="tab-page" data-page="settings">
       <div class="section-card">
         <div class="set-row">
-          <div class="set-label">专注时长<small>基准周期，超出部分按 1:0.3 入储备</small></div>
-          <div class="set-ops" id="opsWork"></div>
+          <div class="set-label">专注总时长<small>连续使用番茄工作法的计划时长（含休息），番茄固定 25 分钟</small></div>
+          <div class="set-ops" id="opsSession"></div>
         </div>
         <div class="set-row">
-          <div class="set-label">休息时长<small>可叠加储备池延长</small></div>
+          <div class="set-label">短休息<small>每个番茄后的 5 分钟小憩</small></div>
           <div class="set-ops" id="opsBreak"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">长休息<small>每连续 4 个番茄后的较长休息</small></div>
+          <div class="set-ops" id="opsLong"></div>
         </div>
         <div class="set-row">
           <div class="set-label">宽限时间<small>休息结束后的安全窗口</small></div>
@@ -364,18 +368,21 @@
       : '<div class="empty-state" style="padding:10px 0">墓园空空如也，继续保持！</div>';
   }
 
-  /* ---------- 波峰 ---------- */
+  /* ---------- 波峰（真实数据统计；无真实数据时回退展示演示数据） ---------- */
   function renderRhythm() {
-    const evts = (D.continueEvents || []).filter(e => Date.now() - e.ts < 7 * 864e5);
+    const all = (D.continueEvents || []).filter(e => Date.now() - e.ts < 7 * 864e5);
+    const evts = all.filter(e => !e.demo);
+    const demoOnly = !evts.length && all.length > 0;
+    const chartEvts = demoOnly ? all : evts;
     const buckets = new Array(24).fill(0);
     const daySet = {};
-    evts.forEach(e => {
+    chartEvts.forEach(e => {
       const d = new Date(e.ts);
       buckets[d.getHours()]++;
       daySet[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()] = 1;
     });
     const max = Math.max.apply(null, buckets.concat([1]));
-    const mean = evts.length / 24;
+    const mean = chartEvts.length / 24;
     const peaks = [];
     buckets.forEach((v, h) => { if (v > 0 && v >= mean * 1.5) peaks.push(h); });
 
@@ -407,14 +414,15 @@
 
     const distinctDays = Object.keys(daySet).length;
     const ins = $('insight');
-    if (!evts.length) {
-      ins.innerHTML = '每当你选择「继续工作」，这里会记下时间点。<b>积累 7 天</b>后，帮你找出最容易进入心流的高产时段。<div class="dim">还没有数据 · 先完成几个番茄吧</div>';
+    const demoNote = demoOnly ? '<div class="dim">当前展示的是演示数据 · 不计入真实波峰统计与提醒</div>' : '';
+    if (!chartEvts.length) {
+      ins.innerHTML = '每完成一个番茄，这里会记下时间点。<b>积累 7 天</b>后，帮你找出最容易进入心流的高产时段。<div class="dim">还没有数据 · 先完成几个番茄吧</div>';
     } else if (ranges.length) {
       ins.innerHTML = '你的高产波峰在 <b>' + ranges.map(r => r[0] + ':00-' + r[1] + ':00').join('、') +
         '</b>。波峰来临前会收到系统提醒，把重要的事留给这些时段。' +
-        '<div class="dim">近 7 天记录 ' + evts.length + ' 次「继续」 · 覆盖 ' + distinctDays + ' 天' + (distinctDays >= 7 ? '' : ' · 满连续 7 天后提醒才会生效') + '</div>';
+        '<div class="dim">近 7 天记录 ' + chartEvts.length + ' 个番茄 · 覆盖 ' + distinctDays + ' 天' + (distinctDays >= 7 ? '' : ' · 满连续 7 天后提醒才会生效') + '</div>' + demoNote;
     } else {
-      ins.innerHTML = '「继续工作」的分布还比较平均，暂未发现明显波峰。多积累几天再看看。<div class="dim">近 7 天记录 ' + evts.length + ' 次「继续」</div>';
+      ins.innerHTML = '番茄完成时间的分布还比较平均，暂未发现明显波峰。多积累几天再看看。<div class="dim">近 7 天记录 ' + chartEvts.length + ' 个番茄</div>' + demoNote;
     }
   }
 
@@ -427,8 +435,9 @@
   }
   function renderSettings() {
     const c = S ? S.config : D.config;
-    chipGroup($('opsWork'), [25, 45, 90], c.work, ' 分钟', 'work');
+    chipGroup($('opsSession'), [30, 60, 90, 120, 150], c.sessionTotal, ' 分钟', 'sessionTotal');
     chipGroup($('opsBreak'), [5, 10, 15], c.break, ' 分钟', 'break');
+    chipGroup($('opsLong'), [15, 20, 25, 30], c.longBreak, ' 分钟', 'longBreak');
     chipGroup($('opsGrace'), [15, 30, 60], c.grace, ' 秒', 'grace');
     chipGroup($('opsTheme'), ['dark', 'light'], c.theme, '', 'theme');
     $('opsTheme').querySelectorAll('.chip').forEach(ch => { if (ch.dataset.v === 'light') ch.textContent = '浅色'; if (ch.dataset.v === 'dark') ch.textContent = '深色'; });

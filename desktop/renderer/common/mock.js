@@ -23,7 +23,7 @@
       case 'resume-work': return engine.resumeWork();
       case 'end-round': return engine.endRound();
       case 'skip-break': return engine.skipBreak();
-      case 'continue-work': return engine.continueWork();
+      case 'extend-work': return engine.extendWork();
       case 'begin-break': return engine.beginBreak();
       case 'set-task': return engine.setTask(payload);
       case 'set-config': return engine.setConfig(payload.key, payload.value);
