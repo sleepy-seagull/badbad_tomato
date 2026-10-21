@@ -1,10 +1,11 @@
 {
   "name": "badbad-tomato",
   "productName": "badbad_tomato",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "为波峰状态切换体质设计的自适应番茄钟（桌面端）",
   "main": "main/main.js",
   "author": "seagull",
+  "repository": "https://github.com/sleepy-seagull/badbad_tomato.git",
   "appId": "com.seagull.badbad-tomato",
   "scripts": {
     "start": "electron .",
