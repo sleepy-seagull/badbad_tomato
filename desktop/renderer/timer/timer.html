@@ -61,18 +61,34 @@
   .chip-row { padding: 6px 14px 8px; display: flex; gap: 6px; flex-wrap: wrap; }
   .chip-row:empty { display: none; }
 
-  /* ---------- 时长选择行（idle 态） ---------- */
-  .dur-row { padding: 0 14px 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; -webkit-app-region: no-drag; }
-  .dur-row .dur-label { font-size: 11px; color: var(--text-3); }
+  /* ---------- 时长输入（idle 态 · 按钮上方，风格统一） ---------- */
   .dur-input {
-    width: 58px; height: 26px; padding: 0 6px;
-    background: var(--elev); border: 1.5px dashed var(--text-3); border-radius: 8px;
-    color: var(--text-1); font-size: 12px; text-align: center; outline: none;
-    transition: border-color 0.2s;
+    width: 100%; height: 40px; padding: 0 14px;
+    background: var(--elev); border: 2.5px dashed var(--text-3); border-radius: var(--radius-md);
+    color: var(--text-1); font-family: var(--font-cartoon); font-size: 14px; text-align: center; outline: none;
+    transition: border-color 0.2s, border-style 0.2s;
   }
   .dur-input:focus { border-color: var(--info-blue); border-style: solid; }
   .dur-input::-webkit-outer-spin-button, .dur-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  .dur-unit { font-size: 11px; color: var(--text-3); }
+
+  /* ---------- 储备使用区（break / grace 态） ---------- */
+  .reserve-use {
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 10px 12px; border: 2px dashed var(--green); border-radius: var(--radius-md);
+    background: rgba(6, 214, 160, 0.06);
+  }
+  .ru-title { font-size: 12px; color: var(--text-2); }
+  .ru-title b { color: var(--green); font-family: var(--font-num); }
+  .ru-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .ru-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .ru-input {
+    width: 62px; height: 28px; padding: 0 6px;
+    background: var(--bg); border: 1.5px dashed var(--text-3); border-radius: 8px;
+    color: var(--text-1); font-size: 12px; text-align: center; outline: none;
+    transition: border-color 0.2s;
+  }
+  .ru-input:focus { border-color: var(--green); border-style: solid; }
+  .ru-input::-webkit-outer-spin-button, .ru-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
   /* ---------- 计时区 ---------- */
   .timer-zone {
@@ -249,12 +265,6 @@
   <div class="task-row">
     <input id="taskInput" class="task-input" maxlength="12" placeholder="正在做什么？（可选，回车开始）">
   </div>
-  <div class="dur-row" id="durRow" style="display:none">
-    <span class="dur-label">本轮</span>
-    <div style="display:flex; gap:5px; flex-wrap:wrap;" id="durChips"></div>
-    <input type="number" id="durInput" class="dur-input" min="15" max="480" placeholder="自定义">
-    <span class="dur-unit">分钟</span>
-  </div>
   <div class="chip-row" id="chipRow"></div>
 
   <div class="timer-zone" id="timerZone" title="双击打开数据面板">
@@ -272,6 +282,15 @@
   </div>
 
   <div class="controls">
+    <input type="number" id="durInput" class="dur-input" min="15" max="480" style="display:none">
+    <div class="reserve-use" id="reserveUse" style="display:none">
+      <div class="ru-title">储备 <b id="ruPool">0</b> 分钟 · <span id="ruMode"></span></div>
+      <div class="ru-row">
+        <div class="ru-chips" id="ruChips"></div>
+        <input type="number" id="ruInput" class="ru-input" min="1" max="30" placeholder="自定义">
+        <button id="ruBtn" class="btn btn-sub" data-variant="good"></button>
+      </div>
+    </div>
     <button id="btnMain" class="btn btn-main" data-variant="work">开始专注</button>
     <div class="sub-controls" id="subControls" style="display:none">
       <button id="btnPause" class="btn btn-sub">暂停</button>
@@ -313,32 +332,41 @@
   let reportedH = 0;
 
   /* ---------- 时长选择（每个新轮回的手动输入） ---------- */
-  const DUR_OPTS = [30, 60, 90, 120, 150];
-  let selectedTotalMin = null; // null = 尚未初始化，回落面板默认值
+  let selectedTotalMin = null; // null = 未自定义，回落面板默认值
 
-  function renderDurChips() {
-    const html = DUR_OPTS.map(v =>
-      '<button class="chip' + (v === selectedTotalMin ? ' active' : '') + '" data-dur="' + v + '">' + v + ' 分</button>'
-    ).join('');
-    const box = $('durChips');
-    if (box.innerHTML !== html) box.innerHTML = html;
-    const inp = $('durInput');
-    if (document.activeElement !== inp) {
-      inp.value = DUR_OPTS.includes(selectedTotalMin) ? '' : (selectedTotalMin || '');
-    }
-  }
   function refreshIdleText() {
-    if (!S || S.phase !== 'idle' || selectedTotalMin == null) return;
-    $('phaseLabel').textContent = '准备开始 · 共 ' + selectedTotalMin + ' 分钟';
-    $('btnMain').textContent = '开始专注 · 共 ' + selectedTotalMin + ' 分钟';
+    if (!S || S.phase !== 'idle') return;
+    const n = selectedTotalMin != null ? selectedTotalMin : S.config.sessionTotal;
+    $('phaseLabel').textContent = '准备开始 · 共 ' + n + ' 分钟';
+    $('btnMain').textContent = '开始专注 · 共 ' + n + ' 分钟';
   }
   function startWorkAction() {
     badbad.action('start-work', selectedTotalMin != null ? { totalMin: selectedTotalMin } : {});
   }
 
+  /* 储备使用区：休息中追加 / 宽限中续休（chips + 自定义输入） */
+  function renderReserveUse() {
+    const show = S && (S.phase === 'break' || S.phase === 'grace') && S.reservePool > 0;
+    $('reserveUse').style.display = show ? '' : 'none';
+    if (!show) return;
+    $('ruPool').textContent = S.reservePool;
+    $('ruMode').textContent = S.phase === 'break' ? '可追加到本次休息' : '休息已结束，可动用续休';
+    $('ruBtn').textContent = S.phase === 'break' ? '追加休息' : '储备续休';
+    const opts = [5, 10, 15].filter(v => v < S.reservePool);
+    const chips = opts.map(v => '<button class="chip" data-ru="' + v + '">' + v + ' 分</button>').join('')
+      + '<button class="chip" data-ru="' + S.reservePool + '">全部 ' + S.reservePool + ' 分</button>';
+    if ($('ruChips').innerHTML !== chips) $('ruChips').innerHTML = chips;
+  }
+
   function fmtClock(ms) {
     const sec = Math.max(0, Math.ceil(ms / 1000));
     return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  }
+  /* 正计时（延长段）：mm:ss，超过 1 小时 h:mm:ss */
+  function fmtElapsed(ms) {
+    const sec = Math.floor(ms / 1000);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
+    return (h > 0 ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s2).padStart(2, '0');
   }
 
   /* ---------- 渲染 ---------- */
@@ -349,15 +377,20 @@
     document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
     document.body.classList.toggle('eroded', s.evilCount >= 3);
 
-    // 时长选择行：新轮回回到 idle 时重置为面板默认值；idle/exploded 可见
+    // 时长输入框：新轮回回到 idle 时重置为空（= 面板默认值）
     if (s.phase === 'idle' && prevPhase && !['idle', 'exploded'].includes(prevPhase)) selectedTotalMin = null;
-    if ((s.phase === 'idle' || s.phase === 'exploded') && selectedTotalMin == null) selectedTotalMin = s.config.sessionTotal;
     const durVisible = s.phase === 'idle' || s.phase === 'exploded';
-    $('durRow').style.display = durVisible ? '' : 'none';
-    if (durVisible) renderDurChips();
+    const di = $('durInput');
+    di.style.display = durVisible ? '' : 'none';
+    if (durVisible && document.activeElement !== di) {
+      di.placeholder = '本轮专注总时长（分钟）· 默认 ' + s.config.sessionTotal;
+      di.value = (selectedTotalMin != null && selectedTotalMin !== s.config.sessionTotal) ? selectedTotalMin : '';
+    }
 
     // 计时环与数字
-    const ratio = s.totalMs > 0 ? s.remainingMs / s.totalMs : 0;
+    const ratio = s.inExtension
+      ? ((s.extElapsedMs % (30 * 60000)) / (30 * 60000))
+      : (s.totalMs > 0 ? s.remainingMs / s.totalMs : 0);
     const ring = $('ringProgress');
     ring.style.strokeDashoffset = RING_C * (1 - ratio);
     const strokeMap = {
@@ -367,11 +400,12 @@
     ring.style.stroke = strokeMap[s.phase] || 'var(--tomato)';
     ring.style.opacity = s.phase === 'idle' ? 0.35 : 1;
 
-    $('timeText').textContent = s.phase === 'exploded' ? '已爆炸' : fmtClock(s.remainingMs);
+    $('timeText').textContent = s.phase === 'exploded' ? '已爆炸'
+      : (s.inExtension ? fmtElapsed(s.extElapsedMs) : fmtClock(s.remainingMs));
 
     const labels = {
       idle: '准备开始 · 共 ' + (selectedTotalMin != null ? selectedTotalMin : s.config.sessionTotal) + ' 分钟',
-      work: s.inExtension ? '延长专注 · 赚储备中' : '专注中 · 挺住',
+      work: s.inExtension ? '延长专注 ' + Math.floor(s.extElapsedMs / 60000) + ' 分钟 · 结束时 1:1 入储备' : '专注中 · 挺住',
       paused: '已暂停',
       choice: '25 分钟到了 · 做个选择',
       break: s.breakKind === 'long' ? '长休息中 · 好好回血' : '休息中 · 好好回血',
@@ -427,13 +461,14 @@
     $('btnSkip').textContent = s.phase === 'work' ? '结束本轮' : '结束本轮';
     $('btnSkip').style.display = (s.phase === 'work' || s.phase === 'paused') ? '' : 'none';
 
-    // 休息中的"跳过休息"
+    // 休息中的"跳过休息" + 储备使用区（追加/续休）
     if (s.phase === 'break') {
       btnMain.style.display = '';
       btnMain.textContent = '跳过休息 · 提前开工';
       btnMain.dataset.variant = 'good';
       subs.style.display = 'none';
     }
+    renderReserveUse();
 
     // 选择面板
     const cp = $('choicePanel');
@@ -442,11 +477,10 @@
       $('sessionMin').textContent = s.sessionWorkMin;
       $('sessionRemain').textContent = s.sessionRemainingMin;
       const base = s.nextBreakLong ? s.config.longBreak : s.config.break;
-      const total = Math.round((base + s.reservePool) * 10) / 10;
-      $('btnContinue').textContent = '延长 +5 分钟';
-      $('btnBreak').textContent = (s.nextBreakLong ? '长休息 ' : '收工休息 ') + total + ' 分钟';
-      $('continueHint').textContent = '延长的时间 1:1 变成休息储备（隔天折半）';
-      $('breakHint').textContent = s.reservePool > 0 ? '（含储备 ' + s.reservePool + ' 分钟一起休）' : '';
+      $('btnContinue').textContent = '继续专注（不限时）';
+      $('btnBreak').textContent = (s.nextBreakLong ? '长休息 ' : '收工休息 ') + base + ' 分钟';
+      $('continueHint').textContent = '延长为正计时 · 每 30 分钟提醒，结束时 1:1 入休息储备（隔天折半）';
+      $('breakHint').textContent = s.reservePool > 0 ? '休息中/结束后可动用储备 ' + s.reservePool + ' 分钟追加或续休' : '';
       $('timeoutHint').textContent = (s.config.demo ? '10' : '60') + ' 秒未选择将自动收工休息';
     }
 
@@ -501,26 +535,35 @@
     e.stopPropagation();
   });
 
-  /* 时长选择行事件 */
-  $('durChips').addEventListener('click', e => {
-    const c = e.target.closest('.chip[data-dur]');
-    if (!c) return;
-    selectedTotalMin = Number(c.dataset.dur);
-    $('durInput').value = '';
-    renderDurChips(); refreshIdleText();
-  });
+  /* 时长输入事件：空 = 面板默认值 */
   const durInput = $('durInput');
   durInput.addEventListener('input', () => {
     const v = parseInt(durInput.value, 10);
-    if (!isNaN(v)) { selectedTotalMin = v; renderDurChips(); refreshIdleText(); }
+    selectedTotalMin = isNaN(v) ? null : v;
+    refreshIdleText();
   });
   durInput.addEventListener('change', () => {
     let v = parseInt(durInput.value, 10);
-    if (isNaN(v)) v = (S && S.config.sessionTotal) || 90;
-    v = Math.min(480, Math.max(15, v));
-    selectedTotalMin = v; durInput.value = v;
-    renderDurChips(); refreshIdleText();
+    if (!isNaN(v)) { v = Math.min(480, Math.max(15, v)); selectedTotalMin = v; durInput.value = v; }
+    else { selectedTotalMin = null; durInput.value = ''; }
+    refreshIdleText();
   });
+  durInput.addEventListener('keydown', e => { if (e.key === 'Enter') durInput.blur(); e.stopPropagation(); });
+
+  /* 储备使用事件：chips / 自定义输入 */
+  $('ruChips').addEventListener('click', e => {
+    const c = e.target.closest('.chip[data-ru]');
+    if (!c) return;
+    badbad.action('use-reserve', { min: Number(c.dataset.ru) });
+    $('ruInput').value = '';
+  });
+  const ruInput = $('ruInput');
+  const ruSubmit = () => {
+    const v = parseFloat(ruInput.value);
+    if (!isNaN(v) && v > 0) { badbad.action('use-reserve', { min: v }); ruInput.value = ''; }
+  };
+  $('ruBtn').addEventListener('click', ruSubmit);
+  ruInput.addEventListener('keydown', e => { if (e.key === 'Enter') ruSubmit(); e.stopPropagation(); });
 
   $('chipRow').addEventListener('click', e => {
     const c = e.target.closest('.chip');

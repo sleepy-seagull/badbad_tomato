@@ -91,39 +91,44 @@ section('自定义轮次时长钳制：15 ~ 480 分钟');
   ok(e.snapshot().sessionRemainingMin === 15, '爆炸后重开：5 低于下限 → 钳制 15 分钟');
 }
 
-section('延长：25 分钟后延长 +5，1:1 入储备且不计番茄');
+section('延长：不限时正计时，手动结束时 1:1 入储备且不计番茄');
 {
   const e = makeEngine(false);
   e.startWork();
   e._advance(25 * MIN + 10);
   e.extendWork();
+  e._advance(5 * MIN);                 // 正计时 5 分钟（不会自动结束）
+  ok(e.snapshot().inExtension === true, '延长段正计时进行中');
+  e.endRound();                        // 手动结束
   let s = e.snapshot();
-  ok(s.phase === 'work' && s.inExtension === true, '延长后回到工作态（延长段）');
-  ok(s.totalMs === 5 * MIN, '延长段时长 5 分钟');
-  e._advance(5 * MIN + 10);
-  s = e.snapshot();
-  ok(s.phase === 'choice', '延长段结束回到选择面板');
+  ok(s.phase === 'choice', '手动结束延长段回到选择面板');
   ok(s.reservePool === 5, '延长 5 分钟 → 1:1 入储备 5 分钟，实际 ' + s.reservePool);
   ok(s.dailyCompleted === 1 && s.sessionPomodoros === 1, '延长不计入番茄完成数');
   ok(e.data.continueEvents.length === 1, '节律事件仍只有 1 次（番茄完成）');
-  // 再延长一次 → 累计 10
+  // 再延长 7 分钟 → 累计 12
   e.extendWork();
-  e._advance(5 * MIN + 10);
-  ok(e.snapshot().reservePool === 10, '再次延长累计储备 10 分钟');
+  e._advance(7 * MIN);
+  e.endRound();
+  ok(e.snapshot().reservePool === 12, '再次延长累计储备 12 分钟');
 }
 
-section('收工休息：短休息 5 分钟 + 储备合并');
+section('收工休息：基准 5 分钟，储备不自动合并，休息中可追加');
 {
   const e = makeEngine(false);
   e.startWork();
   e._advance(25 * MIN + 10);
   e.extendWork();
-  e._advance(5 * MIN + 10);              // 储备 +5
+  e._advance(5 * MIN);
+  e.endRound();                        // 储备 +5
   e.beginBreak();
-  const s = e.snapshot();
+  let s = e.snapshot();
   ok(s.phase === 'break' && s.breakKind === 'short', '进入短休息');
-  ok(Math.abs(s.totalMs - 10 * MIN) < 5, '休息时长 10 分钟（5 基准 + 5 储备）');
-  ok(s.reservePool === 0, '储备已随休息消耗清零');
+  ok(Math.abs(s.totalMs - 5 * MIN) < 5, '休息 = 基准 5 分钟（储备不自动合并）');
+  ok(s.reservePool === 5, '储备保留待手动选用');
+  e.useReserve(3);                     // 休息中追加 3 分钟
+  s = e.snapshot();
+  ok(Math.abs(s.totalMs - 8 * MIN) < 5, '追加后本次休息共 8 分钟');
+  ok(s.reservePool === 2, '储备扣减剩 2 分钟，实际 ' + s.reservePool);
 }
 
 section('长休息：每连续 4 个番茄后 30 分钟');
@@ -185,7 +190,8 @@ section('延长跨天折半：当天 1:1，隔天 1:0.5');
   e.startWork();
   e._advance(25 * MIN + 10);
   e.extendWork();
-  e._advance(5 * MIN + 10);
+  e._advance(5 * MIN);
+  e.endRound();
   ok(e.snapshot().reservePool === 5, '当天入池 5 分钟');
   e.rt.choiceDeadline = e._now() + 48 * 3600000; // 冻结选择超时（测试跨天折算本身）
   // 推进到第二天（未过 24 小时过期线）
@@ -194,7 +200,9 @@ section('延长跨天折半：当天 1:1，隔天 1:0.5');
   e._advance(d.getTime() - e._now());
   ok(e.snapshot().reservePool === 2.5, '隔天折半 5 → 2.5，实际 ' + e.snapshot().reservePool);
   e.beginBreak();
-  ok(Math.abs(e.snapshot().totalMs - 7.5 * MIN) < 5, '休息 5 + 折半储备 2.5 = 7.5 分钟');
+  ok(Math.abs(e.snapshot().totalMs - 5 * MIN) < 5, '休息基准 5 分钟（不自动合并）');
+  e.useReserve(5);                     // 动用全部（折半后有效 2.5）
+  ok(Math.abs(e.snapshot().totalMs - 7.5 * MIN) < 5, '追加折半储备 2.5 → 共 7.5 分钟');
 }
 
 section('储备过期：24 小时整池清零');
@@ -203,10 +211,51 @@ section('储备过期：24 小时整池清零');
   e.startWork();
   e._advance(25 * MIN + 10);
   e.extendWork();
-  e._advance(5 * MIN + 10);
+  e._advance(5 * MIN);
+  e.endRound();
   ok(e.snapshot().reservePool === 5, '先入池 5');
   e._advance(24 * 3600000 + 1000);
   ok(e.snapshot().reservePool === 0, '24 小时后过期清零');
+}
+
+section('延长正计时：每 30 分钟系统提醒，且不自动结束');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  let notes = [];
+  e.on('notify', n => notes.push(n));
+  e.extendWork();
+  e._advance(29 * MIN);
+  ok(notes.length === 0, '29 分钟不提醒');
+  e._advance(1 * MIN + 10);
+  ok(notes.length === 1 && /30 分钟/.test(notes[0].title), '30 分钟整点提醒一次');
+  e._advance(30 * MIN);
+  ok(notes.length === 2, '再 30 分钟第二次提醒');
+  ok(e.snapshot().inExtension === true, '延长段永不自动结束');
+  ok(Math.floor(e.snapshot().extElapsedMs / MIN) === 60, '正计时累计 60 分钟');
+}
+
+section('储备续休：休息结束后的宽限中动用储备');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.extendWork();
+  e._advance(5 * MIN);
+  e.endRound();                        // 储备 +5
+  e.beginBreak();
+  e._advance(5 * MIN + 10);            // 基准休息结束 → 宽限
+  ok(e.snapshot().phase === 'grace', '休息结束进入宽限期');
+  ok(e.snapshot().reservePool === 5, '储备仍在（不随休息自动消耗）');
+  e.useReserve(4);                     // 宽限中续休
+  let s = e.snapshot();
+  ok(s.phase === 'break' && Math.abs(s.totalMs - 4 * MIN) < 5, '回到休息态续休 4 分钟');
+  ok(s.reservePool === 1, '储备剩 1 分钟');
+  e._advance(4 * MIN + 10);            // 续休结束
+  s = e.snapshot();
+  ok(s.phase === 'grace', '续休结束再回宽限（储备续休不消耗时段份额）');
+  ok(s.sessionRemainingMin === 55, '时段剩余不受续休影响，实际 ' + s.sessionRemainingMin);
 }
 
 section('选择面板超时：60 秒未选择自动收工休息');
@@ -323,7 +372,8 @@ section('储备池上限 30 分钟');
   e._advance(25 * MIN + 10);
   for (let i = 0; i < 7; i++) {
     e.extendWork();
-    e._advance(5 * MIN + 10);
+    e._advance(5 * MIN);
+    e.endRound();                      // 正计时：每轮手动结束后入池
   }
   ok(e.snapshot().reservePool === 30, '延长 7 次封顶 30 分钟，实际 ' + e.snapshot().reservePool);
 }
@@ -400,8 +450,10 @@ section('演示加速：1 秒 = 1 分钟，选择超时 10 秒');
   e2.startWork();
   e2._advance(26 * 1000);
   e2.extendWork();
-  e2._advance(5 * 1000 + 100);
-  ok(e2.snapshot().phase === 'choice' && e2.snapshot().reservePool === 5, '演示延长 5 秒（虚拟 5 分钟）→ 储备 5');
+  e2._advance(5 * 1000);
+  ok(e2.snapshot().inExtension === true, '演示延长 5 秒（虚拟 5 分钟）正计时中，不自动结束');
+  e2.endRound();
+  ok(e2.snapshot().phase === 'choice' && e2.snapshot().reservePool === 5, '手动结束 → 储备 5');
 }
 
 /* ---------- 汇总 ---------- */

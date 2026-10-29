@@ -5,8 +5,10 @@
  *  - 短休息 5 分钟；每连续 4 个番茄后长休息（15~30 分钟，默认 30）
  *  - 用户设定的「总时长」= 连续使用番茄工作法的计划时长（含休息），
  *    如 90 分钟 = (25 工作 + 5 休息) × 3；收尾不足一轮的番茄自动截断
- *  - 延长奖励：25 分钟结束后主动「延长」，延长时间 1:1 计入休息储备
- *    （当天）；隔天使用折半（1:0.5）；自最后一笔积累起 24h 过期（演示 2 分钟）
+ *  - 延长奖励：25 分钟结束后主动「延长」，延长为不限时正计时（每 30 分钟系统提醒），
+ *    手动结束时按实际时长 1:1 计入休息储备（当天）；隔天使用折半（1:0.5）；
+ *    自最后一笔积累起 24h 过期（演示 2 分钟）。储备不自动消耗：休息中可追加、
+ *    休息结束后的宽限中可续休，用多少由用户选择
  *  - 选择面板超时未操作（60 秒，演示 10 秒）自动收工休息
  *  - 连续完成跨天累计；波峰判定 >= 日均 1.5 倍（24 桶均值）
  * phase: idle | work | paused | choice | break | grace | exploded
@@ -18,7 +20,7 @@
   'use strict';
 
   const LEVEL_NAMES = ['', '种子', '幼苗', '成熟', '发光体', '传说体'];
-  const EXTEND_MIN = 5;            // 每次延长的时长（分钟）
+  const EXTEND_REMIND_MIN = 30;    // 延长正计时：每 N 分钟系统提醒
   const LONG_EVERY = 4;            // 每连续 N 个番茄 → 长休息
   const RESERVE_CAP = 30;          // 储备池上限（分钟）
   const STALE_RATIO = 0.5;        // 隔天储备折算比例 1:0.5
@@ -49,6 +51,8 @@
         sessionPomodoros: 0,      // 本次时段已完成番茄数
         sessionWorkMs: 0,         // 本次时段累计工作毫秒
         segmentKind: 'pomodoro',  // 当前工作段：pomodoro | extension
+        extElapsedMs: 0,          // 延长段已专注毫秒（正计时）
+        extNextRemindMs: 0,       // 下一次延长提醒的累计毫秒阈值
         breakKind: 'short',       // 当前休息类型：short | long
         breakIntendedMs: 0,       // 本次休息计划消耗时段的毫秒数
         choiceDeadline: 0,        // 选择面板自动收工时刻（真实时间戳）
@@ -101,6 +105,7 @@
         sessionPomodoros: st.sessionPomodoros,
         nextBreakLong: st.sessionPomodoros > 0 && st.sessionPomodoros % LONG_EVERY === 0,
         inExtension: st.phase === 'work' && st.segmentKind === 'extension',
+        extElapsedMs: st.segmentKind === 'extension' ? Math.round(st.extElapsedMs) : 0,
         breakKind: st.breakKind,
         taskLabel: st.taskLabel,
         level: this.data.stats.level,
@@ -141,7 +146,20 @@
       const scale = this.data.config.demo ? 60 : 1;
       const st = this.rt;
 
-      if (st.phase === 'work' || st.phase === 'break') {
+      if (st.phase === 'work' && st.segmentKind === 'extension') {
+        // 延长段：不限时正计时（环按半小时一圈滚动），每 30 分钟系统提醒
+        st.extElapsedMs += dt * scale;
+        const cyc = EXTEND_REMIND_MIN * 60000;
+        st.remainingMs = Math.max(0, st.totalMs - (st.extElapsedMs % cyc));
+        if (st.extElapsedMs >= st.extNextRemindMs) {
+          st.extNextRemindMs += cyc;
+          const min = Math.floor(st.extElapsedMs / 60000);
+          this._ui('toast', { msg: '已延长专注 ' + min + ' 分钟 · 结束时 1:1 入储备', kind: 'good' });
+          this._ui('sound', { name: 'reserveGain' });
+          this._notify('已延长专注 ' + min + ' 分钟', '状态很好！继续专注，或手动结束后进入休息。');
+        }
+        this._state();
+      } else if (st.phase === 'work' || st.phase === 'break') {
         st.remainingMs -= dt * scale;
         this._state();
         if (st.remainingMs <= 0) {
@@ -259,13 +277,15 @@
       this._finishBreak();
     }
 
-    /* 选择面板：延长专注（延长时间 1:1 入休息储备） */
+    /* 选择面板：延长专注（不限时正计时，手动结束时 1:1 入储备，每 30 分钟提醒） */
     extendWork() {
       const st = this.rt;
       if (st.phase !== 'choice') return;
       st.phase = 'work';
       st.segmentKind = 'extension';
-      st.totalMs = Math.min(EXTEND_MIN * 60000, st.sessionRemainingMs);
+      st.extElapsedMs = 0;
+      st.extNextRemindMs = EXTEND_REMIND_MIN * 60000;
+      st.totalMs = EXTEND_REMIND_MIN * 60000; // 计时环：每 30 分钟一圈滚动
       st.remainingMs = st.totalMs;
       st.notifiedChoice = false;
       this._bump();
@@ -273,7 +293,7 @@
       this._state(); this._save();
     }
 
-    /* 选择面板：收工休息（短休息 / 每 4 番茄长休息，叠加储备） */
+    /* 选择面板：收工休息（短休息 / 每 4 番茄长休息；储备保留，由用户手动选用） */
     beginBreak() {
       if (this.rt.phase !== 'choice') return;
       this._beginBreakInternal(true);
@@ -343,7 +363,9 @@
     /* ---------- 核心流程（内部） ---------- */
     _onWorkSegmentEnd(auto) {
       const st = this.rt;
-      const elapsed = Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      const elapsed = st.segmentKind === 'extension'
+        ? st.extElapsedMs
+        : Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
       st.sessionWorkMs += elapsed;
       st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - elapsed);
       const wasPomodoro = st.segmentKind === 'pomodoro';
@@ -392,7 +414,9 @@
 
     _failPaused() {
       const st = this.rt;
-      const elapsed = Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      const elapsed = st.segmentKind === 'extension'
+        ? st.extElapsedMs
+        : Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
       st.sessionWorkMs += elapsed;
       st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - elapsed);
       if (st.segmentKind === 'extension') this._bankExtendGain(elapsed / 60000);
@@ -415,23 +439,21 @@
 
     _beginBreakInternal(withToast) {
       const st = this.rt;
-      const eff = this._effectiveReserve();
       const isLong = st.sessionPomodoros > 0 && st.sessionPomodoros % LONG_EVERY === 0;
       const intended = isLong ? this.data.config.longBreak : this.data.config.break;
       st.breakKind = isLong ? 'long' : 'short';
       st.breakIntendedMs = intended * 60000;
       st.sessionWorkMs = 0;
       st.phase = 'break';
-      st.totalMs = (intended + eff) * 60000;
+      st.totalMs = intended * 60000; // 基准时长：储备不再自动合并，由用户在休息中/宽限中手动选用
       st.remainingMs = st.totalMs;
       st.choiceDeadline = 0;
-      this.data.stats.reserveEntries = [];
-      this.data.stats.reserveExpireAt = 0;
+      const eff = this._effectiveReserve();
       this._bump();
       this._state(); this._save();
       if (withToast) {
         this._ui('toast', {
-          msg: (isLong ? '长休息 ' : '休息 ') + r1(intended + eff) + ' 分钟' + (eff > 0 ? '（含储备 ' + eff + ' 分钟）' : ''),
+          msg: (isLong ? '长休息 ' : '休息 ') + intended + ' 分钟' + (eff > 0 ? ' · 储备 ' + eff + ' 分钟可随时追加' : ''),
           kind: 'good'
         });
       }
@@ -502,7 +524,56 @@
       this._state(); this._save();
     }
 
-    /* ---------- 延长奖励（1:1 当天累计 / 隔天折半） ---------- */
+    /* ---------- 储备使用（手动） ----------
+       休息中：追加到当前休息剩余时长；
+       宽限中：动用储备续休一段（不消耗时段份额） */
+    useReserve(min) {
+      const st = this.rt;
+      if (st.phase !== 'break' && st.phase !== 'grace') return;
+      min = r1(Number(min));
+      if (!(min > 0)) return;
+      const eff = this._effectiveReserve();
+      if (eff <= 0) {
+        this._ui('toast', { msg: '储备池是空的 · 先延长专注赚一些吧', kind: 'warn' });
+        return;
+      }
+      const use = r1(Math.min(min, eff));
+      this._consumeReserve(use);
+      if (st.phase === 'break') {
+        st.totalMs += use * 60000;
+        st.remainingMs += use * 60000;
+        this._ui('toast', { msg: '动用储备 · 休息追加 ' + use + ' 分钟', kind: 'good' });
+      } else {
+        st.phase = 'break';
+        st.breakIntendedMs = 0; // 续休段为储备额外时间，不消耗时段份额
+        st.totalMs = use * 60000;
+        st.remainingMs = st.totalMs;
+        this._ui('toast', { msg: '动用储备 · 续休 ' + use + ' 分钟', kind: 'good' });
+      }
+      this._ui('sound', { name: 'reserveGain' });
+      this._bump(); this._state(); this._save();
+    }
+
+    /* 按有效值扣减储备条目（旧条目优先，支持部分扣减） */
+    _consumeReserve(useMin) {
+      let remain = useMin;
+      const entries = this.data.stats.reserveEntries;
+      const t = todayStr(new Date(this.now()));
+      while (remain > 0.01 && entries.length) {
+        const e = entries[0];
+        const eff = todayStr(new Date(e.ts)) === t ? e.min : e.min * STALE_RATIO;
+        if (eff <= remain + 0.001) {
+          entries.shift();
+          remain = r1(remain - eff);
+        } else {
+          e.min = r1(e.min * (eff - remain) / eff);
+          remain = 0;
+        }
+      }
+      if (entries.length === 0) this.data.stats.reserveExpireAt = 0;
+    }
+
+    /* 延长奖励（1:1 当天累计 / 隔天折半） */
     _bankExtendGain(min) {
       min = r1(min);
       if (min <= 0) return;
@@ -654,7 +725,7 @@
 
   Engine.LEVEL_NAMES = LEVEL_NAMES;
   Engine.RESERVE_CAP = RESERVE_CAP;
-  Engine.EXTEND_MIN = EXTEND_MIN;
+  Engine.EXTEND_REMIND_MIN = EXTEND_REMIND_MIN;
   Engine.LONG_EVERY = LONG_EVERY;
   return Engine;
 });

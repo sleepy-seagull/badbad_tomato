@@ -24,6 +24,7 @@
       case 'end-round': return engine.endRound();
       case 'skip-break': return engine.skipBreak();
       case 'extend-work': return engine.extendWork();
+      case 'use-reserve': return engine.useReserve(payload && payload.min);
       case 'begin-break': return engine.beginBreak();
       case 'set-task': return engine.setTask(payload);
       case 'set-config': return engine.setConfig(payload.key, payload.value);

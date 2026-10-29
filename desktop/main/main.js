@@ -261,6 +261,7 @@ function setupIPC() {
       case 'end-round': engine.endRound(); break;
       case 'skip-break': engine.skipBreak(); break;
       case 'extend-work': engine.extendWork(); break;
+      case 'use-reserve': engine.useReserve(payload && payload.min); break;
       case 'begin-break': engine.beginBreak(); break;
       case 'set-task': engine.setTask(payload); break;
       case 'set-config': engine.setConfig(payload.key, payload.value); break;
