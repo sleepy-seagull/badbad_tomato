@@ -18,7 +18,7 @@
 
   function routeAction(name, payload) {
     switch (name) {
-      case 'start-work': return engine.startWork();
+      case 'start-work': return engine.startWork(payload && payload.totalMin);
       case 'pause-work': return engine.pauseWork();
       case 'resume-work': return engine.resumeWork();
       case 'end-round': return engine.endRound();

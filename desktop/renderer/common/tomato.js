@@ -13,7 +13,6 @@
     return '<svg ' + c + ' width="' + size + '" height="' + size + '" viewBox="0 0 104 104" fill="none" xmlns="http://www.w3.org/2000/svg">' +
       '<path d="M40 28c-4 6-6 12-6 18 0 4-8 2-11 0" stroke="var(--green-dark)" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.35"/>' +
       '<circle cx="52" cy="56" r="36" fill="' + fill + '" stroke="' + stroke + '" stroke-width="4"/>' +
-      '<circle cx="38" cy="46" r="7" fill="rgba(255,255,255,0.35)"/>' +
       '<path d="M52 22l8-14 2 14c-3 3-7 3-10 0z" fill="var(--green)" stroke="' + stroke + '" stroke-width="3" stroke-linejoin="round"/>' +
       '</svg>';
   }
@@ -82,7 +81,6 @@
     return '<svg ' + c + ' width="' + size + '" height="' + size + '" viewBox="0 0 104 104" fill="none" xmlns="http://www.w3.org/2000/svg">' +
       '<path d="M40 28c-4 6-6 12-6 18 0 4-8 2-11 0" stroke="var(--green-dark)" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.35"/>' +
       '<circle cx="52" cy="56" r="36" fill="' + fill + '" stroke="var(--stroke)" stroke-width="4"/>' +
-      '<circle cx="38" cy="46" r="7" fill="rgba(255,255,255,0.35)"/>' +
       '<path d="M52 22l8-14 2 14c-3 3-7 3-10 0z" fill="var(--green)" stroke="var(--stroke)" stroke-width="3" stroke-linejoin="round"/>' +
       decorations + inner + '</svg>';
   }
@@ -92,7 +90,6 @@
     return '<svg ' + c + ' width="' + size + '" height="' + size + '" viewBox="0 0 104 104" fill="none" xmlns="http://www.w3.org/2000/svg">' +
       '<path d="M40 28c-4 6-6 12-6 18 0 4-8 2-11 0" stroke="var(--green-dark)" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.35"/>' +
       '<circle cx="52" cy="56" r="36" fill="var(--tomato-dark)" stroke="var(--stroke)" stroke-width="4"/>' +
-      '<circle cx="38" cy="46" r="7" fill="rgba(255,255,255,0.15)"/>' +
       '<path d="M52 22l8-14 2 14c-3 3-7 3-10 0z" fill="#044d3e" stroke="var(--stroke)" stroke-width="3" stroke-linejoin="round"/>' +
       '<path d="M35 48l8 8M43 48l-8 8M61 48l8 8M69 48l-8 8" stroke="var(--stroke)" stroke-width="3.5" stroke-linecap="round"/>' +
       '<path d="M40 68q12-8 24 0" stroke="var(--stroke)" stroke-width="3" stroke-linecap="round" fill="none"/>' +

@@ -121,6 +121,14 @@
   .set-label { font-size: 13px; color: var(--text-1); display: flex; flex-direction: column; gap: 2px; }
   .set-label small { color: var(--text-3); font-size: 11px; }
   .set-ops { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .grace-input {
+    width: 56px; height: 26px; padding: 0 6px;
+    background: var(--bg); border: 1.5px dashed var(--text-3); border-radius: 8px;
+    color: var(--text-1); font-size: 12px; text-align: center; outline: none;
+  }
+  .grace-input:focus { border-color: var(--info-blue); border-style: solid; }
+  .grace-input::-webkit-outer-spin-button, .grace-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .grace-unit { font-size: 11px; color: var(--text-3); }
   .btn-danger-ghost { font-size: 12px; padding: 6px 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--danger); color: var(--danger); background: none; cursor: pointer; }
   .btn-danger-ghost:hover { background: rgba(239, 70, 111, 0.1); }
 
@@ -217,7 +225,7 @@
     <div class="tab-page" data-page="settings">
       <div class="section-card">
         <div class="set-row">
-          <div class="set-label">专注总时长<small>连续使用番茄工作法的计划时长（含休息），番茄固定 25 分钟</small></div>
+          <div class="set-label">默认专注时长<small>新轮回的预设值，开始时可在计时窗口临时调整</small></div>
           <div class="set-ops" id="opsSession"></div>
         </div>
         <div class="set-row">
@@ -229,8 +237,12 @@
           <div class="set-ops" id="opsLong"></div>
         </div>
         <div class="set-row">
-          <div class="set-label">宽限时间<small>休息结束后的安全窗口</small></div>
-          <div class="set-ops" id="opsGrace"></div>
+          <div class="set-label">宽限时间<small>休息结束后的安全窗口，可输入 5~300 秒任意值</small></div>
+          <div class="set-ops">
+            <div id="opsGrace" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <input type="number" id="graceInput" class="grace-input" min="5" max="300" placeholder="自定义" title="自定义宽限秒数（5~300）">
+            <span class="grace-unit">秒</span>
+          </div>
         </div>
         <div class="set-row">
           <div class="set-label">主题</div>
@@ -439,6 +451,10 @@
     chipGroup($('opsBreak'), [5, 10, 15], c.break, ' 分钟', 'break');
     chipGroup($('opsLong'), [15, 20, 25, 30], c.longBreak, ' 分钟', 'longBreak');
     chipGroup($('opsGrace'), [15, 30, 60], c.grace, ' 秒', 'grace');
+    const gIn = $('graceInput');
+    if (document.activeElement !== gIn) {
+      gIn.value = [15, 30, 60].includes(c.grace) ? '' : c.grace; // 档位值清空输入框，自定义值回显
+    }
     chipGroup($('opsTheme'), ['dark', 'light'], c.theme, '', 'theme');
     $('opsTheme').querySelectorAll('.chip').forEach(ch => { if (ch.dataset.v === 'light') ch.textContent = '浅色'; if (ch.dataset.v === 'dark') ch.textContent = '深色'; });
     $('swSound').checked = c.sound !== false;
@@ -460,10 +476,19 @@
     el.addEventListener('click', e => {
       const chip = e.target.closest('.chip');
       if (!chip) return;
+      const key = chip.parentElement && chip.parentElement.dataset.key;
+      if (!key) return;
       let v = chip.dataset.v;
-      if (el.dataset.key === 'theme') badbad.action('set-config', { key: 'theme', value: v });
-      else badbad.action('set-config', { key: el.dataset.key, value: Number(v) });
+      if (key === 'theme') badbad.action('set-config', { key: 'theme', value: v });
+      else badbad.action('set-config', { key, value: Number(v) });
     });
+  });
+
+  /* 宽限时间任意值输入（5~300 秒） */
+  $('graceInput').addEventListener('change', () => {
+    const v = parseInt($('graceInput').value, 10);
+    if (isNaN(v)) return; // 清空则保持档位选择
+    badbad.action('set-config', { key: 'grace', value: Math.min(300, Math.max(5, v)) });
   });
 
   $('swSound').addEventListener('change', e => badbad.action('set-config', { key: 'sound', value: e.target.checked }));

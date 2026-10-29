@@ -200,7 +200,7 @@
     }
 
     /* 开始工作：idle/exploded 开启新时段；grace 内续接当前时段（下一番茄） */
-    startWork() {
+    startWork(totalMin) {
       const st = this.rt;
       if (!['idle', 'grace', 'exploded'].includes(st.phase)) return;
       this._rolloverIfNeeded();
@@ -210,8 +210,11 @@
         this._bump();
       }
       if (st.phase !== 'grace' || st.sessionRemainingMs <= 0) {
-        // 新时段：总时长 = 计划的连续番茄工作法时长（含休息）
-        st.sessionRemainingMs = this.data.config.sessionTotal * 60000;
+        // 新时段：总时长 = 本轮手动指定（钳制 15~480），缺省回落面板默认时长
+        const total = (totalMin != null)
+          ? Math.min(480, Math.max(15, Number(totalMin) || this.data.config.sessionTotal))
+          : this.data.config.sessionTotal;
+        st.sessionRemainingMs = total * 60000;
         st.sessionPomodoros = 0;
         st.sessionWorkMs = 0;
       }
@@ -283,6 +286,7 @@
       if (key === 'break') val = Math.min(15, Math.max(5, Number(val) || 5));
       if (key === 'longBreak') val = Math.min(30, Math.max(15, Number(val) || 30));
       if (key === 'sessionTotal') val = Math.min(480, Math.max(15, Number(val) || 90));
+      if (key === 'grace') val = Math.min(300, Math.max(5, Math.round(Number(val) || 30)));
       this.data.config[key] = val;
       if (key === 'dnd' && val) this.rt.nextSpawnAt = 0; // 免打扰：停止繁衍（超时仍记录）
       if (key === 'demo') this.rt.lastTick = this.now(); // 防止切速瞬跳

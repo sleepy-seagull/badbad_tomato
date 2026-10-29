@@ -60,6 +60,37 @@ section('基础：开始专注 → 25 分钟番茄完成 → 选择面板');
   ok(e.data.continueEvents.length === 1 && e.data.continueEvents[0].task_label === '写方案', '番茄完成即记录节律事件');
 }
 
+section('自定义轮次时长：startWork(45) 本轮生效且不改默认');
+{
+  const e = makeEngine(false);             // 默认 sessionTotal 90
+  e.startWork(45);
+  ok(e.snapshot().sessionRemainingMin === 45, '本轮总时长 = 45 分钟');
+  ok(e.data.config.sessionTotal === 90, '不修改面板默认时长');
+  e._advance(25 * MIN + 10);               // 第 1 个番茄
+  e.beginBreak();
+  e._advance(5 * MIN + 10);                // 短休结束 → 宽限
+  e.startWork();                           // 宽限续接：不重置本轮预算
+  ok(e.snapshot().totalMs === 15 * MIN, '宽限续接不重置，末段番茄截断为 15 分钟');
+  e._advance(15 * MIN + 10);
+  ok(e.snapshot().phase === 'idle', '45 分钟用完回待命');
+  e.startWork();                           // 新轮回无参 → 回落面板默认
+  ok(e.snapshot().sessionRemainingMin === 90, '新轮回回落面板默认 90 分钟');
+}
+
+section('自定义轮次时长钳制：15 ~ 480 分钟');
+{
+  const e = makeEngine(false);
+  e.startWork(600);
+  ok(e.snapshot().sessionRemainingMin === 480, '600 超上限 → 钳制 480');
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 宽限超时 → 爆炸
+  ok(e.snapshot().phase === 'exploded', '宽限超时爆炸');
+  e.startWork(5);
+  ok(e.snapshot().sessionRemainingMin === 15, '爆炸后重开：5 低于下限 → 钳制 15 分钟');
+}
+
 section('延长：25 分钟后延长 +5，1:1 入储备且不计番茄');
 {
   const e = makeEngine(false);

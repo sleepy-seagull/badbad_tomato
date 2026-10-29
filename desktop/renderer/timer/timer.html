@@ -61,6 +61,19 @@
   .chip-row { padding: 6px 14px 8px; display: flex; gap: 6px; flex-wrap: wrap; }
   .chip-row:empty { display: none; }
 
+  /* ---------- 时长选择行（idle 态） ---------- */
+  .dur-row { padding: 0 14px 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; -webkit-app-region: no-drag; }
+  .dur-row .dur-label { font-size: 11px; color: var(--text-3); }
+  .dur-input {
+    width: 58px; height: 26px; padding: 0 6px;
+    background: var(--elev); border: 1.5px dashed var(--text-3); border-radius: 8px;
+    color: var(--text-1); font-size: 12px; text-align: center; outline: none;
+    transition: border-color 0.2s;
+  }
+  .dur-input:focus { border-color: var(--info-blue); border-style: solid; }
+  .dur-input::-webkit-outer-spin-button, .dur-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .dur-unit { font-size: 11px; color: var(--text-3); }
+
   /* ---------- 计时区 ---------- */
   .timer-zone {
     position: relative; height: 258px; margin: 8px 14px 0;
@@ -236,6 +249,12 @@
   <div class="task-row">
     <input id="taskInput" class="task-input" maxlength="12" placeholder="正在做什么？（可选，回车开始）">
   </div>
+  <div class="dur-row" id="durRow" style="display:none">
+    <span class="dur-label">本轮</span>
+    <div style="display:flex; gap:5px; flex-wrap:wrap;" id="durChips"></div>
+    <input type="number" id="durInput" class="dur-input" min="15" max="480" placeholder="自定义">
+    <span class="dur-unit">分钟</span>
+  </div>
   <div class="chip-row" id="chipRow"></div>
 
   <div class="timer-zone" id="timerZone" title="双击打开数据面板">
@@ -293,6 +312,30 @@
   let prevPhase = null;
   let reportedH = 0;
 
+  /* ---------- 时长选择（每个新轮回的手动输入） ---------- */
+  const DUR_OPTS = [30, 60, 90, 120, 150];
+  let selectedTotalMin = null; // null = 尚未初始化，回落面板默认值
+
+  function renderDurChips() {
+    const html = DUR_OPTS.map(v =>
+      '<button class="chip' + (v === selectedTotalMin ? ' active' : '') + '" data-dur="' + v + '">' + v + ' 分</button>'
+    ).join('');
+    const box = $('durChips');
+    if (box.innerHTML !== html) box.innerHTML = html;
+    const inp = $('durInput');
+    if (document.activeElement !== inp) {
+      inp.value = DUR_OPTS.includes(selectedTotalMin) ? '' : (selectedTotalMin || '');
+    }
+  }
+  function refreshIdleText() {
+    if (!S || S.phase !== 'idle' || selectedTotalMin == null) return;
+    $('phaseLabel').textContent = '准备开始 · 共 ' + selectedTotalMin + ' 分钟';
+    $('btnMain').textContent = '开始专注 · 共 ' + selectedTotalMin + ' 分钟';
+  }
+  function startWorkAction() {
+    badbad.action('start-work', selectedTotalMin != null ? { totalMin: selectedTotalMin } : {});
+  }
+
   function fmtClock(ms) {
     const sec = Math.max(0, Math.ceil(ms / 1000));
     return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
@@ -305,6 +348,13 @@
     window.BADBAD_STATE = s; // 供 sound.js 读取声音开关
     document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
     document.body.classList.toggle('eroded', s.evilCount >= 3);
+
+    // 时长选择行：新轮回回到 idle 时重置为面板默认值；idle/exploded 可见
+    if (s.phase === 'idle' && prevPhase && !['idle', 'exploded'].includes(prevPhase)) selectedTotalMin = null;
+    if ((s.phase === 'idle' || s.phase === 'exploded') && selectedTotalMin == null) selectedTotalMin = s.config.sessionTotal;
+    const durVisible = s.phase === 'idle' || s.phase === 'exploded';
+    $('durRow').style.display = durVisible ? '' : 'none';
+    if (durVisible) renderDurChips();
 
     // 计时环与数字
     const ratio = s.totalMs > 0 ? s.remainingMs / s.totalMs : 0;
@@ -320,7 +370,7 @@
     $('timeText').textContent = s.phase === 'exploded' ? '已爆炸' : fmtClock(s.remainingMs);
 
     const labels = {
-      idle: '准备开始 · 共 ' + s.config.sessionTotal + ' 分钟',
+      idle: '准备开始 · 共 ' + (selectedTotalMin != null ? selectedTotalMin : s.config.sessionTotal) + ' 分钟',
       work: s.inExtension ? '延长专注 · 赚储备中' : '专注中 · 挺住',
       paused: '已暂停',
       choice: '25 分钟到了 · 做个选择',
@@ -368,7 +418,7 @@
     const inWorkish = ['idle', 'paused', 'grace', 'exploded'].includes(s.phase);
     btnMain.style.display = inWorkish ? '' : 'none';
     subs.style.display = (s.phase === 'work' || s.phase === 'paused') ? '' : 'none';
-    if (s.phase === 'idle') { btnMain.textContent = '开始专注 · 共 ' + s.config.sessionTotal + ' 分钟'; btnMain.dataset.variant = 'work'; }
+    if (s.phase === 'idle') { btnMain.textContent = '开始专注 · 共 ' + (selectedTotalMin != null ? selectedTotalMin : s.config.sessionTotal) + ' 分钟'; btnMain.dataset.variant = 'work'; }
     if (s.phase === 'paused') { btnMain.textContent = '继续'; btnMain.dataset.variant = 'good'; }
     if (s.phase === 'grace') { btnMain.textContent = '立即开工！'; btnMain.dataset.variant = 'work'; }
     if (s.phase === 'exploded') { btnMain.textContent = '重新开始 · 驱散邪番茄'; btnMain.dataset.variant = 'warn'; }
@@ -446,9 +496,30 @@
   taskInput.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       taskInput.blur();
-      if (S && ['idle', 'grace', 'exploded'].includes(S.phase)) badbad.action('start-work');
+      if (S && ['idle', 'grace', 'exploded'].includes(S.phase)) startWorkAction();
     }
     e.stopPropagation();
+  });
+
+  /* 时长选择行事件 */
+  $('durChips').addEventListener('click', e => {
+    const c = e.target.closest('.chip[data-dur]');
+    if (!c) return;
+    selectedTotalMin = Number(c.dataset.dur);
+    $('durInput').value = '';
+    renderDurChips(); refreshIdleText();
+  });
+  const durInput = $('durInput');
+  durInput.addEventListener('input', () => {
+    const v = parseInt(durInput.value, 10);
+    if (!isNaN(v)) { selectedTotalMin = v; renderDurChips(); refreshIdleText(); }
+  });
+  durInput.addEventListener('change', () => {
+    let v = parseInt(durInput.value, 10);
+    if (isNaN(v)) v = (S && S.config.sessionTotal) || 90;
+    v = Math.min(480, Math.max(15, v));
+    selectedTotalMin = v; durInput.value = v;
+    renderDurChips(); refreshIdleText();
   });
 
   $('chipRow').addEventListener('click', e => {
@@ -460,7 +531,7 @@
 
   $('btnMain').addEventListener('click', () => {
     if (!S) return;
-    if (S.phase === 'idle' || S.phase === 'grace' || S.phase === 'exploded') badbad.action('start-work');
+    if (S.phase === 'idle' || S.phase === 'grace' || S.phase === 'exploded') startWorkAction();
     else if (S.phase === 'paused') badbad.action('resume-work');
     else if (S.phase === 'break') badbad.action('skip-break');
   });
@@ -479,13 +550,13 @@
   // 空格快捷键（输入框聚焦时除外）
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || !S) return;
-    if (document.activeElement === taskInput) return;
+    if (document.activeElement === taskInput || document.activeElement === durInput) return;
     e.preventDefault();
     Sound.ensureCtx();
     if (S.phase === 'work') badbad.action('pause-work');
     else if (S.phase === 'paused') badbad.action('resume-work');
     else if (S.phase === 'break') badbad.action('skip-break');
-    else if (['idle', 'grace', 'exploded'].includes(S.phase)) badbad.action('start-work');
+    else if (['idle', 'grace', 'exploded'].includes(S.phase)) startWorkAction();
   });
 })();
 </script>

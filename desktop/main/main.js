@@ -255,7 +255,7 @@ function exportData(kind) {
 function setupIPC() {
   ipcMain.on('badbad:action', (e, name, payload) => {
     switch (name) {
-      case 'start-work': engine.startWork(); break;
+      case 'start-work': engine.startWork(payload && payload.totalMin); break;
       case 'pause-work': engine.pauseWork(); break;
       case 'resume-work': engine.resumeWork(); break;
       case 'end-round': engine.endRound(); break;
