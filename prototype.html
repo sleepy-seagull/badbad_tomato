@@ -596,7 +596,7 @@ body {
 .switch[aria-checked="true"]::after { left: 22px; background: #fff; }
 
 /* ============================================================
-   邪番茄
+   邪恶番茄
    ============================================================ */
 #evil-container { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
 
@@ -640,7 +640,7 @@ body {
   60% { transform: rotate(10deg) scale(0.95); }
 }
 
-/* UI 侵蚀效果（邪番茄 >= 3 只） */
+/* UI 侵蚀效果（邪恶番茄 >= 3 只） */
 body.erosion #floater { transform: rotate(-1.2deg); }
 body.erosion #panel { transform: rotate(0.7deg); }
 body.erosion .tab-btn.active { transform: skewX(-4deg); }
@@ -740,7 +740,7 @@ body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
   <div class="top-stats">
     <span>等级 <b id="ts-level">L1</b></span>
     <span>今日 <b id="ts-done">0</b> 番茄</span>
-    <span class="evil-num">邪番茄 <b id="ts-evil">0</b></span>
+    <span class="evil-num">邪恶番茄 <b id="ts-evil">0</b></span>
   </div>
   <button id="btn-theme" class="icon-btn" title="切换深色 / 浅色主题" aria-label="切换主题">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
@@ -831,7 +831,7 @@ body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
       </div>
       <div class="stat-card evil" style="margin-bottom:18px;">
         <div class="row-between">
-          <div><div class="stat-val" id="stat-evil">0<small>只</small></div><div class="stat-name">盘踞的邪番茄</div></div>
+          <div><div class="stat-val" id="stat-evil">0<small>只</small></div><div class="stat-name">盘踞的邪恶番茄</div></div>
           <div style="width:52px;height:52px;" id="stat-evil-icon"><svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="16" ry="19" fill="var(--tomato-500)" stroke="var(--stroke)" stroke-width="4"></ellipse><circle cx="44" cy="52" r="2.6" fill="var(--stroke)"></circle><circle cx="56" cy="52" r="2.6" fill="var(--stroke)"></circle></svg></div>
         </div>
       </div>
@@ -927,7 +927,7 @@ body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
         <button class="switch" id="sw-demo" role="switch" aria-checked="false" aria-label="演示加速"></button>
       </div>
       <div class="toggle-row">
-        <div><div class="t-label">免打扰模式</div><div class="t-desc">爆炸仍会记录，但邪番茄不再繁衍</div></div>
+        <div><div class="t-label">免打扰模式</div><div class="t-desc">爆炸仍会记录，但邪恶番茄不再繁衍</div></div>
         <button class="switch" id="sw-dnd" role="switch" aria-checked="false" aria-label="免打扰模式"></button>
       </div>
 
@@ -941,7 +941,7 @@ body.erosion #desktop-hint { transform: translateX(-50%) rotate(1deg); }
     </div>
   </aside>
 
-  <div id="desktop-hint">空格键 开始 / 暂停 · 拖动顶部把手移动悬浮窗 · 鼠标悬停邪番茄有惊喜</div>
+  <div id="desktop-hint">空格键 开始 / 暂停 · 拖动顶部把手移动悬浮窗 · 鼠标悬停邪恶番茄有惊喜</div>
   <div id="toast-wrap" aria-live="polite"></div>
 </main>
 
@@ -1118,7 +1118,7 @@ const TomatoSVG = {
            '<path d="M 40 20 Q 45 10 50 15 Q 55 10 60 20 L 55 30 L 45 30 Z" fill="#3d0240" ' + S + ' stroke-width="2"/>';
   },
 
-  // 被侵蚀标记（工作中有邪番茄未清）
+  // 被侵蚀标记（工作中有邪恶番茄未清）
   erodedMark() {
     return '<circle cx="78" cy="72" r="9" fill="var(--evil-500)" stroke="var(--stroke)" stroke-width="2"/>' +
            '<circle cx="75" cy="71" r="1.6" fill="var(--evil-pink)"/><circle cx="81" cy="71" r="1.6" fill="var(--evil-pink)"/>';
@@ -1377,7 +1377,7 @@ function startWork() {
   startTicker();
   updateAll();
   saveData();
-  if (Data.stats.evilCount > 0) toast('带着 ' + Data.stats.evilCount + ' 只邪番茄作战，完成周期可驱散一只', 'warn');
+  if (Data.stats.evilCount > 0) toast('带着 ' + Data.stats.evilCount + ' 只邪恶番茄作战，完成周期可驱散一只', 'warn');
 }
 
 function pauseWork() {
@@ -1550,13 +1550,13 @@ function triggerExplosion() {
   if (!Data.config.dnd) {
     State.evilTimer = setInterval(spawnEvil, 30000);
   }
-  toast('番茄爆炸了！邪番茄开始繁衍，完成周期才能驱散', 'evil', 4000);
+  toast('番茄爆炸了！邪恶番茄开始繁衍，完成周期才能驱散', 'evil', 4000);
   updateAll(true);
   renderHistoryUI();
   saveData();
 }
 
-/* 邪番茄位置槽（屏幕边缘 12 个锚点） */
+/* 邪恶番茄位置槽（屏幕边缘 12 个锚点） */
 const EVIL_SLOTS = [
   { l: '5%',  t: '10%' }, { l: '82%', t: '6%'  }, { l: '42%', t: '4%'  },
   { l: '3%',  t: '48%' }, { l: '88%', t: '44%' }, { l: '5%',  t: '82%' },
@@ -1592,10 +1592,10 @@ function clearOneEvil() {
   renderEvils();
   updateStatsUI();
   if (Data.stats.evilCount === 0) {
-    toast('邪番茄已全部驱散！', 'good');
+    toast('邪恶番茄已全部驱散！', 'good');
     if (State.evilTimer) { clearInterval(State.evilTimer); State.evilTimer = null; }
   } else {
-    toast('驱散一只邪番茄，还剩 ' + Data.stats.evilCount + ' 只', 'good');
+    toast('驱散一只邪恶番茄，还剩 ' + Data.stats.evilCount + ' 只', 'good');
   }
 }
 
@@ -2057,11 +2057,11 @@ function init() {
   State.total = Data.config.work * 60;
   State.remaining = State.total;
 
-  // 恢复上次爆炸现场：邪番茄仍在，必须完成周期驱散
+  // 恢复上次爆炸现场：邪恶番茄仍在，必须完成周期驱散
   if (Data.wasExploded && Data.stats.evilCount > 0) {
     State.phase = 'exploded';
     renderEvils();
-    toast('上次爆炸的 ' + Data.stats.evilCount + ' 只邪番茄还在！完成周期驱散它们', 'evil', 4000);
+    toast('上次爆炸的 ' + Data.stats.evilCount + ' 只邪恶番茄还在！完成周期驱散它们', 'evil', 4000);
     if (!Data.config.dnd) {
       State.evilTimer = setInterval(spawnEvil, 30000);
     }
