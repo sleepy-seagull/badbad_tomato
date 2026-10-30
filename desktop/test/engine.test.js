@@ -591,6 +591,65 @@ section('演示加速：1 秒 = 1 分钟，选择超时 10 秒');
   ok(e2.snapshot().phase === 'choice' && e2.snapshot().reservePool === 5, '手动结束 → 储备 5');
 }
 
+section('提前结束休息：直接开启下一轮番茄（不进宽限警戒）');
+{
+  const e = makeEngine(false);
+  e.startWork(90);
+  e._advance(25 * MIN + 10);   // 第 1 个番茄完成 → choice
+  e.beginBreak();
+  ok(e.snapshot().phase === 'break', '进入休息');
+  e._advance(2 * MIN);         // 休息进行 2 分钟后手动跳过
+  e.skipBreak();
+  const s = e.snapshot();
+  ok(s.phase === 'work', '跳过休息直接进入下一轮专注（不进宽限）');
+  ok(s.totalMs === 25 * MIN && s.remainingMs === 25 * MIN, '新一轮番茄 25 分钟');
+  ok(s.sessionRemainingMin === 60, '90 - 25 完成 - 5 休息份额 = 60，实际 ' + s.sessionRemainingMin);
+  ok(s.segmentKind !== 'extension', '新段为普通番茄段');
+}
+
+section('提前结束休息：时段余量不足 25 分钟则截断 / 用完则收工');
+{
+  const e = makeEngine(false);
+  e.startWork(60);
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e.skipBreak();               // 60 - 25 - 5 = 30 → 25 分钟番茄
+  ok(e.snapshot().totalMs === 25 * MIN, '余量 30 → 新一轮 25 分钟');
+  e._advance(25 * MIN + 10);   // 第 2 个番茄完成 → choice（余 5）
+  e.beginBreak();
+  e.skipBreak();               // 5 - 5 = 0 → 收工
+  ok(e.snapshot().phase === 'idle', '余量用完 → 收工待命');
+}
+
+section('自然休息结束仍走宽限警戒（仅手动跳过才直通开工）');
+{
+  const e = makeEngine(false);
+  e.startWork(90);
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  ok(e.snapshot().phase === 'grace', '自然结束 → 宽限警戒');
+}
+
+section('剩余专注实时显示：进行中段同步扣减，延长段也占用余量');
+{
+  const e = makeEngine(false);
+  e.startWork(90);
+  e._advance(10 * MIN);
+  ok(e.snapshot().sessionRemainingMs === 80 * MIN, '番茄进行中扣当前段 10 分钟，实际 ' + e.snapshot().sessionRemainingMs);
+  e._advance(15 * MIN + 10);   // 番茄完成 → choice（剩 65）
+  ok(e.snapshot().sessionRemainingMs === 65 * MIN, '番茄完成后剩 65');
+  e.extendWork();
+  e._advance(20 * MIN);        // 延长 20 分钟（正计时中）
+  ok(e.snapshot().sessionRemainingMs === 45 * MIN, '延长中实时扣减 65-20=45，实际 ' + e.snapshot().sessionRemainingMs);
+  e.endRound();                // 手动结束延长 → choice
+  ok(e.snapshot().phase === 'choice' && e.snapshot().sessionRemainingMin === 45, '延长 20 分钟计入消耗');
+  ok(e.data.stats.reserveEntries.length === 1, '延长收益入储备');
+  e.beginBreak();
+  e._advance(1 * MIN);
+  ok(e.snapshot().sessionRemainingMs === 40 * MIN, '休息中显示扣除休息份额后余量 45-5=40');
+}
+
 /* ---------- 汇总 ---------- */
 console.log('\n========================================');
 console.log('  通过 ' + passed + ' 项' + (failed ? '，失败 ' + failed + ' 项' : '，全部通过 ✔'));

@@ -48,7 +48,13 @@
   };
 
   engine.restore();
-  setInterval(() => engine.tick(), 250);
+  // 心跳 + 固定补推快照：Electron 下主进程会在 did-finish-load 后补推首帧，
+  // 浏览器 mock 没有这一步，idle 相位引擎又不主动广播，页面会拿不到 S 而无法交互
+  setInterval(() => {
+    engine.tick();
+    const snap = engine.snapshot();
+    stateCbs.forEach(cb => { try { cb(snap); } catch (e) { console.error(e); } });
+  }, 250);
 
   // 暴露到控制台便于测试：badbadDebug.engine.startWork() 等
   root.badbadDebug = { engine };

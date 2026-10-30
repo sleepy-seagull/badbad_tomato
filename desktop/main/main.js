@@ -17,6 +17,7 @@ const Engine = require('./engine');
 const APP_ID = 'com.seagull.badbad-tomato';
 const PRELOAD = path.join(__dirname, '..', 'preload', 'bridge.js');
 const R = p => 'file://' + path.join(__dirname, '..', 'renderer', p).replace(/\\/g, '/');
+const ICON = path.join(__dirname, '..', 'assets', 'icon.png'); // 窗口级红番茄图标（任务栏/Alt-Tab）
 
 // 计时窗初始尺寸：宽 372；实际高度由渲染层按内容上报（resize-timer-window）
 const TIMER_W = 372, TIMER_H = 470;
@@ -103,6 +104,7 @@ function onEngineNotify(n) {
 function createTimerWindow() {
   const opts = {
     width: TIMER_W, height: TIMER_H,
+    icon: ICON,
     frame: false, transparent: true, resizable: false,
     maximizable: false, fullscreenable: false, minimizable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
@@ -128,8 +130,10 @@ function createTimerWindow() {
 }
 
 function createMiniWindow() {
+  // 尺寸比卡片本体大一圈：给 hover 放大（scale 1.05）与徽标外溢留边，避免图标被窗口边界切断
   const opts = {
-    width: 116, height: 128,
+    width: 132, height: 148,
+    icon: ICON,
     frame: false, transparent: true, resizable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
@@ -150,6 +154,7 @@ function createOverlay() {
   const b = disp.bounds;
   overlayWin = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height,
+    icon: ICON,
     frame: false, transparent: true, resizable: false, movable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
@@ -166,8 +171,12 @@ function createOverlay() {
 
 function createPanelWindow() {
   if (panelWin) { panelWin.show(); panelWin.focus(); return; }
+  // 高度不超过工作区，避免窗口底端被屏幕/任务栏切掉
+  const wa = screen.getPrimaryDisplay().workArea;
   const opts = {
-    width: 440, height: 720, minWidth: 380, minHeight: 560,
+    width: Math.min(440, wa.width - 40), height: Math.min(720, wa.height - 40),
+    minWidth: 380, minHeight: 560,
+    icon: ICON,
     frame: false, transparent: true, resizable: true,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   };
@@ -182,6 +191,7 @@ function createPanelWindow() {
   panelWin.on('close', e => {
     if (!app.isQuitting) { e.preventDefault(); panelWin.hide(); }
   });
+  clampToScreen(panelWin); // 修复历史保存的位置把窗口顶出屏幕导致内容被切
 }
 
 function minimizeTimer() {
@@ -194,7 +204,10 @@ function restoreTimer() {
   if (timerWin) { timerWin.show(); timerWin.focus(); }
 }
 
-function openPanel() { createPanelWindow(); if (panelWin) { panelWin.show(); panelWin.focus(); } }
+function openPanel() {
+  createPanelWindow();
+  if (panelWin) { clampToScreen(panelWin); panelWin.show(); panelWin.focus(); }
+}
 
 /* ---------- 托盘 ---------- */
 function rebuildTrayMenu(state) {

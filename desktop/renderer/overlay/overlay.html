@@ -50,9 +50,9 @@
     transform: translateX(-50%) rotate(45deg);
   }
 
-  /* 垃圾桶：右下角常驻（overlay 显示期间），拖番茄靠近开盖，桶内计数徽标 */
+  /* 垃圾桶：默认右下角（可拖动换位，位置持久化到 localStorage），拖番茄靠近开盖，桶内计数徽标 */
   #trash {
-    position: fixed; right: 22px; bottom: 18px; z-index: 4;
+    position: fixed; z-index: 4;
     width: 88px; height: 104px;
     display: flex; align-items: flex-end; justify-content: center;
     pointer-events: none;
@@ -61,6 +61,13 @@
     opacity: 0.85;
   }
   #trash:hover, #trash.open { opacity: 1; transform: scale(1.1); }
+  #trash.dragging { transform: none; opacity: 1; } /* 拖动中不缩放，保持热区稳定 */
+  #trash.bounce { animation: trashBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes trashBounce {
+    0%, 100% { transform: none; }
+    40% { transform: translateY(-10px) rotate(-4deg); }
+    70% { transform: translateY(3px) rotate(2deg); }
+  }
   #trash svg { overflow: visible; }
   #trash .lid-group { transform-origin: 44px 20px; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
   #trash.open .lid-group { transform: translateY(-12px) rotate(-26deg); }
@@ -82,7 +89,7 @@
 </head>
 <body>
   <div id="stage"></div>
-  <div id="trash" title="把邪恶番茄拖进来封锁 5 分钟">
+  <div id="trash" title="把邪恶番茄拖进来封锁 5 分钟 · 按住可拖动换位置">
     <svg width="76" height="88" viewBox="0 0 88 88">
       <g class="lid-group">
         <rect class="lid-part" x="26" y="12" width="36" height="8" rx="4"/>
@@ -123,6 +130,7 @@
     let W = window.innerWidth, H = window.innerHeight;
     const mouse = { x: -9999, y: -9999, seen: false };
     let drag = null;             // { o, grabDX, grabDY, sx, sy, moved }
+    let trashDrag = null;        // 垃圾桶拖动 { grabDX, grabDY, sx, sy, moved }
     let dragJustMoved = false;   // 供 click 事件抑制拖后误触
     let interactOn = false;
     let sayEl = null, sayFor = -1, sayAt = 0;
@@ -148,6 +156,29 @@
       const r = trashEl.getBoundingClientRect();
       return cx > r.left - 16 && cx < r.right + 16 && cy > r.top - 16 && cy < r.bottom + 16;
     }
+
+    /* 精确命中垃圾桶本体（悬停光标 / 拖动本体用，边距小） */
+    function hitTrash(x, y) {
+      const r = trashEl.getBoundingClientRect();
+      return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4;
+    }
+
+    /* 垃圾桶位置：localStorage 持久化，缺省右下角；分辨率变化时钳回屏内 */
+    function placeTrash() {
+      const w = trashEl.offsetWidth || 88, h = trashEl.offsetHeight || 104;
+      let x = null, y = null;
+      try {
+        const p = JSON.parse(localStorage.getItem('trashPos') || 'null');
+        if (p && isFinite(p.x) && isFinite(p.y)) { x = p.x; y = p.y; }
+      } catch (err) { /* 忽略损坏的存储 */ }
+      if (x == null) { x = W - 22 - w; y = H - 18 - h; }
+      trashEl.style.left = clamp(x, 0, Math.max(0, W - w)) + 'px';
+      trashEl.style.top = clamp(y, 0, Math.max(0, H - h)) + 'px';
+      trashEl.style.right = 'auto';
+      trashEl.style.bottom = 'auto';
+    }
+    placeTrash();
+    window.addEventListener('resize', placeTrash);
 
     /* ---------- 生成 / 移除 ---------- */
     function makeTomato(slot, fromTrash) {
@@ -344,9 +375,18 @@
         const o = drag.o;
         trashEl.classList.toggle('open', nearTrash(o.x + o.size / 2, o.y + o.size / 2));
         setInteract(true);
+      } else if (trashDrag) {
+        // 拖动垃圾桶：跟随鼠标（钳制屏内），松手持久化位置
+        if (Math.hypot(e.clientX - trashDrag.sx, e.clientY - trashDrag.sy) > 4) trashDrag.moved = true;
+        const w = trashEl.offsetWidth, h = trashEl.offsetHeight;
+        trashEl.style.left = clamp(e.clientX - trashDrag.grabDX, 0, Math.max(0, W - w)) + 'px';
+        trashEl.style.top = clamp(e.clientY - trashDrag.grabDY, 0, Math.max(0, H - h)) + 'px';
+        setInteract(true);
       } else {
         const o = hitTomato(e.clientX, e.clientY);
-        setInteract(!!o);
+        const overTrash = hitTrash(e.clientX, e.clientY);
+        setInteract(!!o || overTrash); // 悬停垃圾桶也请求可交互，才能接住 mousedown
+        document.body.style.cursor = (!o && overTrash) ? 'grab' : '';
         updateSay(o);
       }
     });
@@ -354,15 +394,44 @@
     document.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
       const o = hitTomato(e.clientX, e.clientY);
-      if (!o) return;
-      e.preventDefault();
-      drag = { o, grabDX: e.clientX - o.x, grabDY: e.clientY - o.y, sx: e.clientX, sy: e.clientY, moved: false };
-      o.inner.classList.add('grabbing');
-      setInteract(true);
-      hideSay();
+      if (o) {
+        e.preventDefault();
+        drag = { o, grabDX: e.clientX - o.x, grabDY: e.clientY - o.y, sx: e.clientX, sy: e.clientY, moved: false };
+        o.inner.classList.add('grabbing');
+        setInteract(true);
+        hideSay();
+        return;
+      }
+      if (hitTrash(e.clientX, e.clientY)) {
+        e.preventDefault();
+        const r = trashEl.getBoundingClientRect();
+        trashDrag = { grabDX: e.clientX - r.left, grabDY: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+        trashEl.classList.add('dragging');
+        trashEl.classList.remove('bounce');
+        document.body.style.cursor = 'grabbing';
+        setInteract(true);
+      }
     });
 
     document.addEventListener('mouseup', e => {
+      if (trashDrag) {
+        const moved = trashDrag.moved;
+        trashDrag = null;
+        trashEl.classList.remove('dragging');
+        document.body.style.cursor = hitTrash(e.clientX, e.clientY) ? 'grab' : '';
+        if (moved) {
+          try { // 位置持久化，重启后仍在原地
+            localStorage.setItem('trashPos', JSON.stringify({
+              x: parseFloat(trashEl.style.left) || 0,
+              y: parseFloat(trashEl.style.top) || 0
+            }));
+          } catch (err) { /* 存储失败不影响使用 */ }
+        } else {
+          trashEl.classList.remove('bounce'); void trashEl.offsetWidth; trashEl.classList.add('bounce');
+        }
+        setInteract(!!hitTomato(e.clientX, e.clientY) || hitTrash(e.clientX, e.clientY));
+        return;
+      }
       if (!drag) return;
       const o = drag.o;
       const moved = drag.moved;
@@ -378,7 +447,7 @@
         o.vx = clamp(o.vx, -900, 900); // 惯性抛出
         o.vy = clamp(o.vy, -900, 900);
       }
-      setInteract(!!hitTomato(e.clientX, e.clientY));
+      setInteract(!!hitTomato(e.clientX, e.clientY) || hitTrash(e.clientX, e.clientY));
     });
 
     document.addEventListener('click', e => {
@@ -390,9 +459,12 @@
       badbad.action('evil-clicked');
     });
 
-    // 兜底：番茄漂走后若残留可交互态，周期校正回穿透
+    // 兜底：番茄漂走后若残留可交互态，周期校正回穿透（垃圾桶热区保留交互）
     setInterval(() => {
-      if (!drag && interactOn && !hitTomato(mouse.x, mouse.y)) setInteract(false);
+      if (!drag && !trashDrag && interactOn && !hitTomato(mouse.x, mouse.y) && !hitTrash(mouse.x, mouse.y)) {
+        setInteract(false);
+        document.body.style.cursor = '';
+      }
     }, 1500);
 
     badbad.onState(render);

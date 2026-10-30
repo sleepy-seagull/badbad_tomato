@@ -92,21 +92,36 @@
   .grave-count { font-size: 12px; color: var(--text-2); }
   .grave-count b { color: var(--danger); font-family: var(--font-num); }
 
-  /* ---------- 波峰 ---------- */
-  .chart-box { position: relative; height: 130px; display: flex; align-items: flex-end; gap: 3px; padding-top: 18px; }
+  /* ---------- 波峰（柱高 = 周累计分钟；y 轴自适应刻度；悬停显示该时段累计） ---------- */
+  .chart-wrap { display: flex; gap: 4px; height: 150px; }
+  .chart-y { position: relative; width: 26px; flex: none; }
+  .chart-y .y-label {
+    position: absolute; right: 0; transform: translateY(50%);
+    font-family: var(--font-num); font-size: 9px; color: var(--text-3); white-space: nowrap;
+  }
+  .chart-y .y-unit { position: absolute; top: -13px; right: 0; font-size: 9px; color: var(--text-3); }
+  .chart-box { position: relative; flex: 1; display: flex; align-items: flex-end; gap: 3px; }
+  .chart-box .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--text-3); opacity: 0.35; }
   .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; }
   .bar {
     width: 100%; border-radius: 3px 3px 0 0; background: var(--info-blue);
-    min-height: 0; opacity: 0.55; transition: height 0.4s ease;
+    min-height: 0; opacity: 0.55; transition: height 0.4s ease, opacity 0.15s ease;
   }
   .bar.peak { background: var(--green); opacity: 1; box-shadow: 0 0 8px rgba(6, 214, 160, 0.5); }
+  .bar-col:hover .bar { opacity: 0.9; }
   .bar-hour { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--text-3); }
   .chart-x { height: 16px; }
-  .peak-tag {
-    position: absolute; top: 0; transform: translateX(-50%);
-    font-size: 10px; color: var(--green); background: rgba(6, 214, 160, 0.1);
-    border: 1px solid var(--green); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+  .chart-tip {
+    position: absolute; z-index: 20; pointer-events: none; display: none;
+    transform: translateX(-50%);
+    background: var(--elev); border: 1.5px solid var(--green);
+    color: var(--text-1); font-size: 11px; line-height: 1.5;
+    padding: 5px 9px; border-radius: var(--radius-sm);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); white-space: nowrap;
   }
+  .chart-tip.show { display: block; }
+  .chart-tip b { color: var(--green); font-family: var(--font-num); }
+  .chart-tip .dim { color: var(--text-3); font-size: 10px; }
   .insight {
     font-size: 12px; color: var(--text-2); line-height: 1.7;
     background: var(--bg); border: 1.5px dashed var(--text-3);
@@ -214,7 +229,10 @@
     <div class="tab-page" data-page="rhythm">
       <div class="section-card">
         <div class="section-title">番茄完成分布 · 近 7 天</div>
-        <div class="chart-box" id="chartBox"></div>
+        <div class="chart-wrap">
+          <div class="chart-y" id="chartY"><span class="y-unit">分/周</span></div>
+          <div class="chart-box" id="chartBox"></div>
+        </div>
         <div class="chart-x"></div>
       </div>
       <div class="insight" id="insight"></div>
@@ -380,33 +398,54 @@
       : '<div class="empty-state" style="padding:10px 0">墓园空空如也，继续保持！</div>';
   }
 
-  /* ---------- 波峰（真实数据统计；无真实数据时回退展示演示数据） ---------- */
+  /* ---------- 波峰（真实数据统计；无真实数据时回退展示演示数据） ----------
+     柱高 = 该小时近 7 天累计专注分钟；y 轴刻度随最大累计量自适应；
+     波峰不再贴悬浮标签（旧版互相重叠且被窗口裁剪），改为悬停柱子时显示该时段累计 */
   function renderRhythm() {
     const all = (D.continueEvents || []).filter(e => Date.now() - e.ts < 7 * 864e5);
     const evts = all.filter(e => !e.demo);
     const demoOnly = !evts.length && all.length > 0;
     const chartEvts = demoOnly ? all : evts;
-    const buckets = new Array(24).fill(0);
+    const minBuckets = new Array(24).fill(0); // 周累计分钟
+    const cntBuckets = new Array(24).fill(0); // 番茄个数
     const daySet = {};
     chartEvts.forEach(e => {
       const d = new Date(e.ts);
-      buckets[d.getHours()]++;
+      minBuckets[d.getHours()] += (e.minutes || 25);
+      cntBuckets[d.getHours()]++;
       daySet[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()] = 1;
     });
-    const max = Math.max.apply(null, buckets.concat([1]));
-    const mean = chartEvts.length / 24;
+    const maxMin = Math.max.apply(null, minBuckets.concat([1]));
+    const meanMin = minBuckets.reduce((a, b) => a + b, 0) / 24;
     const peaks = [];
-    buckets.forEach((v, h) => { if (v > 0 && v >= mean * 1.5) peaks.push(h); });
+    minBuckets.forEach((v, h) => { if (v > 0 && v >= meanMin * 1.5) peaks.push(h); });
 
-    const box = $('chartBox');
+    // y 轴刻度：选使格线约 3~5 条的步长，顶格向上取整
+    const STEPS = [5, 10, 15, 30, 60, 120, 240, 480];
+    let step = STEPS[STEPS.length - 1];
+    for (const s2 of STEPS) { if (maxMin / s2 <= 5) { step = s2; break; } }
+    const niceMax = Math.max(step, Math.ceil(maxMin / step) * step);
+
+    const box = $('chartBox'), yAx = $('chartY');
+    let yHtml = '<span class="y-unit">分/周</span>';
     let html = '';
+    for (let v = step; v <= niceMax; v += step) {
+      const pct = Math.round(v / niceMax * 100);
+      html += '<div class="gridline" style="bottom:' + pct + '%"></div>';
+      yHtml += '<div class="y-label" style="bottom:' + pct + '%">' + v + '</div>';
+    }
+    yAx.innerHTML = yHtml;
     for (let h = 0; h < 24; h++) {
-      const pct = Math.round(buckets[h] / max * 100);
+      const pct = Math.round(minBuckets[h] / niceMax * 100);
       const isPeak = peaks.includes(h);
-      html += '<div class="bar-col"><div class="bar' + (isPeak ? ' peak' : '') + '" style="height:' + pct + '%"></div>' +
+      html += '<div class="bar-col" data-h="' + h + '" data-min="' + minBuckets[h] + '" data-cnt="' + cntBuckets[h] + '">' +
+        '<div class="bar' + (isPeak ? ' peak' : '') + '" style="height:' + pct + '%"></div>' +
         (h % 3 === 0 ? '<div class="bar-hour">' + h + '</div>' : '') + '</div>';
     }
-    // 波峰区间标签
+    box.innerHTML = html;
+    box.appendChild(chartTip); // tooltip 常驻节点，避免被 innerHTML 重置清掉
+
+    // 波峰区间合并（仅用于下方洞察文案）
     let start = null, prev = null;
     const ranges = [];
     peaks.forEach(h => {
@@ -415,14 +454,6 @@
       prev = h;
     });
     if (start !== null) ranges.push([start, prev + 1]);
-    box.innerHTML = html;
-    ranges.forEach(r => {
-      const tag = document.createElement('div');
-      tag.className = 'peak-tag';
-      tag.textContent = '波峰 ' + r[0] + ':00-' + r[1] + ':00';
-      tag.style.left = ((r[0] + r[1]) / 2 / 24 * 100) + '%';
-      box.appendChild(tag);
-    });
 
     const distinctDays = Object.keys(daySet).length;
     const ins = $('insight');
@@ -437,6 +468,33 @@
       ins.innerHTML = '番茄完成时间的分布还比较平均，暂未发现明显波峰。多积累几天再看看。<div class="dim">近 7 天记录 ' + chartEvts.length + ' 个番茄</div>' + demoNote;
     }
   }
+
+  /* 悬停柱子 → 悬浮显示该小时周累计（位置钳制在图表区内，不会被窗口遮挡） */
+  const chartTip = document.createElement('div');
+  chartTip.className = 'chart-tip';
+  (function bindChartTip() {
+    const box = $('chartBox');
+    box.addEventListener('mouseover', e => {
+      const col = e.target.closest('.bar-col');
+      if (!col) return;
+      const h = +col.dataset.h, min = +col.dataset.min, cnt = +col.dataset.cnt;
+      chartTip.innerHTML = String(h).padStart(2, '0') + ':00-' + String(h + 1).padStart(2, '0') +
+        ' · 周累计 <b>' + min + '</b> 分钟' +
+        (cnt ? '<div class="dim">' + cnt + ' 个番茄</div>' : '<div class="dim">无完成记录</div>');
+      chartTip.classList.add('show');
+      const br = box.getBoundingClientRect();
+      const bar = col.querySelector('.bar');
+      let bottom = br.bottom - bar.getBoundingClientRect().top + 8; // 悬浮在柱顶上方
+      if (bottom + chartTip.offsetHeight > br.height) bottom = br.height - chartTip.offsetHeight - 2;
+      if (bottom < 2) bottom = 2;
+      chartTip.style.bottom = bottom + 'px';
+      let left = col.getBoundingClientRect().left - br.left + col.offsetWidth / 2;
+      const half = chartTip.offsetWidth / 2;
+      left = Math.max(half + 2, Math.min(br.width - half - 2, left));
+      chartTip.style.left = left + 'px';
+    });
+    box.addEventListener('mouseleave', () => chartTip.classList.remove('show'));
+  })();
 
   /* ---------- 设置 ---------- */
   function chipGroup(el, values, cur, unit, key) {

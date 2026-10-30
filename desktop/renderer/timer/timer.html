@@ -193,6 +193,11 @@
   .sub-controls { display: flex; gap: 8px; justify-content: center; }
   .sub-controls .btn { flex: none; }
 
+  /* 剩余专注：时段预算实时余量（含延长占用），按钮上方中心 */
+  .session-bar { display: flex; align-items: baseline; justify-content: center; gap: 7px; padding: 1px 0 3px; }
+  .session-bar .sb-label { font-size: 11px; color: var(--text-3); }
+  .session-bar .sb-time { font-family: var(--font-num); font-size: 15px; font-weight: 700; color: var(--warn); }
+
   /* ---------- 选择面板 ---------- */
   .choice-panel {
     margin: 6px 14px 16px; padding: 14px;
@@ -290,6 +295,9 @@
         <input type="number" id="ruInput" class="ru-input" min="1" max="30" placeholder="自定义">
         <button id="ruBtn" class="btn btn-sub" data-variant="good"></button>
       </div>
+    </div>
+    <div class="session-bar" id="sessionBar" style="display:none">
+      <span class="sb-label">剩余专注</span><b class="sb-time" id="sbTime">00:00</b>
     </div>
     <button id="btnMain" class="btn btn-main" data-variant="work">开始专注</button>
     <div class="sub-controls" id="subControls" style="display:none">
@@ -446,6 +454,11 @@
 
     // 演示加速标记
     $('demoPill').style.display = s.config.demo ? '' : 'none';
+
+    // 剩余专注：时段预算实时余量（延长段正计时同步占用），显示在按钮上方中心
+    const sbShow = ['work', 'paused', 'choice', 'break', 'grace'].includes(s.phase) && s.sessionRemainingMs > 0;
+    $('sessionBar').style.display = sbShow ? '' : 'none';
+    if (sbShow) $('sbTime').textContent = fmtClock(s.sessionRemainingMs);
 
     // 主按钮 / 子控制
     const btnMain = $('btnMain'), subs = $('subControls');

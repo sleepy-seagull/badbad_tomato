@@ -10,6 +10,7 @@
  *    自最后一笔积累起 24h 过期（演示 2 分钟）。储备不自动消耗：休息中可追加、
  *    休息结束后的宽限中可续休，用多少由用户选择
  *  - 选择面板超时未操作（60 秒，演示 10 秒）自动收工休息
+ *  - 提前结束休息：时段有余量时直接开启下一轮番茄（不进宽限警戒，省一次点击）
  *  - 连续完成跨天累计；波峰判定 >= 日均 1.5 倍（24 桶均值）
  * phase: idle | work | paused | choice | break | grace | exploded
  * ============================================================ */
@@ -103,6 +104,7 @@
         totalMs: st.totalMs,
         sessionWorkMin: r1(st.sessionWorkMs / 60000),
         sessionRemainingMin: r1(st.sessionRemainingMs / 60000),
+        sessionRemainingMs: Math.max(0, Math.round(this._liveSessionRemainingMs())),
         sessionPomodoros: st.sessionPomodoros,
         nextBreakLong: st.sessionPomodoros > 0 && st.sessionPomodoros % LONG_EVERY === 0,
         inExtension: st.phase === 'work' && st.segmentKind === 'extension',
@@ -125,6 +127,21 @@
         rev: this.rt.rev,
         version: 2
       };
+    }
+
+    /* 实时剩余专注毫秒：时段预算 − 已消耗段 − 当前段进行中耗时
+       （延长段正计时同步扣减，即用户主动延长的时间实时占用轮次余量） */
+    _liveSessionRemainingMs() {
+      const st = this.rt;
+      let v = st.sessionRemainingMs;
+      if (st.phase === 'work' || st.phase === 'paused') {
+        v -= st.segmentKind === 'extension'
+          ? st.extElapsedMs
+          : Math.max(0, st.totalMs - Math.max(0, st.remainingMs));
+      } else if (st.phase === 'break') {
+        v -= Math.min(st.breakIntendedMs, st.sessionRemainingMs); // 本轮休息计划消耗的份额
+      }
+      return v;
     }
 
     getPanelData() {
@@ -285,10 +302,10 @@
       this._onWorkSegmentEnd(false);
     }
 
-    /* 休息中提前结束 → 结算并进入宽限/收工 */
+    /* 休息中提前结束 → 时段有余量直接开启下一轮番茄（不进宽限警戒，省一次点击） */
     skipBreak() {
       if (this.rt.phase !== 'break') return;
-      this._finishBreak();
+      this._finishBreak(true);
     }
 
     /* 选择面板：延长专注（不限时正计时，手动结束时 1:1 入储备，每 30 分钟提醒） */
@@ -527,12 +544,28 @@
       this._finishBreak();
     }
 
-    /* 休息结束/跳过：消耗计划休息份额，判定时段是否收工 */
-    _finishBreak() {
+    /* 休息结束/跳过：消耗计划休息份额，判定时段收工；
+       自然结束 → 宽限警戒；手动提前结束 → 直接开启下一轮 */
+    _finishBreak(fromSkip) {
       const st = this.rt;
       st.sessionRemainingMs = Math.max(0, st.sessionRemainingMs - Math.min(st.breakIntendedMs, st.sessionRemainingMs));
       if (st.sessionRemainingMs <= 0) this._sessionComplete();
+      else if (fromSkip) this._beginNextPomodoro();
       else this._enterGrace();
+    }
+
+    /* 提前结束休息：时段还有余量时无缝开启下一轮番茄 */
+    _beginNextPomodoro() {
+      const st = this.rt;
+      st.phase = 'work';
+      st.segmentKind = 'pomodoro';
+      st.totalMs = Math.min(this.data.config.work * 60000, st.sessionRemainingMs);
+      st.remainingMs = st.totalMs;
+      st.notifiedChoice = false;
+      this._ui('sound', { name: 'start' });
+      this._collectAllEvils(); // 与正常开工一致：桌面邪番茄收进桶，封锁至下个休息周期
+      this._ui('toast', { msg: '提前开工 · 下一轮专注 ' + Math.max(1, Math.round(st.totalMs / 60000)) + ' 分钟', kind: 'good' });
+      this._bump(); this._state(); this._save();
     }
 
     _sessionComplete() {
