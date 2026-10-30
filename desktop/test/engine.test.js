@@ -391,6 +391,25 @@ section('垃圾桶：演示模式封锁缩放为 5 秒');
   ok(e.snapshot().trashCount === 0, '演示 5 秒后释放');
 }
 
+section('清除邪番茄：托盘放生全部（含桶内），不影响计时');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 爆炸 → 1 只
+  e._advance(31 * 1000);                   // 2 只
+  e.startWork();                           // 自动收集进桶
+  ok(e.snapshot().trashCount === 2, '2 只在桶内');
+  e.clearEvils();
+  let s = e.snapshot();
+  ok(s.evilCount === 0 && s.evilSlots.length === 0 && s.trashCount === 0, '清除后桌面与桶全空');
+  ok(s.phase === 'work', '清除不影响当前计时');
+  e.clearEvils();                          // 空清除 no-op
+  ok(e.snapshot().evilCount === 0 && e.snapshot().phase === 'work', '无番茄时清除为 no-op');
+}
+
 section('垃圾桶：重启恢复，无限期封锁保留，过期封锁清理');
 {
   // 无限期封锁（专注自动收集）重启后保留

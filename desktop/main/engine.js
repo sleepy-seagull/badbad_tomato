@@ -374,6 +374,20 @@
 
     evilClicked() { this._ui('sound', { name: 'evilSpawn' }); }
 
+    /* 手动清除（托盘入口）：彻底消灭所有邪番茄（含桶内），不影响当前计时 */
+    clearEvils() {
+      const stats = this.data.stats;
+      if (stats.evilCount <= 0) return;
+      const n = stats.evilCount;
+      stats.evilSlots = [];
+      stats.trashSlots = [];
+      stats.evilCount = 0;
+      this.rt.nextSpawnAt = 0;
+      this._ui('toast', { msg: '已清除 ' + n + ' 只邪恶番茄', kind: 'good' });
+      this._ui('sound', { name: 'evilFree' });
+      this._bump(); this._state(); this._save();
+    }
+
     /* ---------- 垃圾桶封锁 ----------
        专注开始自动收集（封锁至下个休息周期）；非专注时可拖入封锁 5 分钟 */
     _collectAllEvils() {

@@ -203,6 +203,7 @@ function rebuildTrayMenu(state) {
     { label: '显示计时窗', click: restoreTimer },
     { label: '数据面板', click: openPanel },
     { type: 'separator' },
+    { label: '清除邪番茄' + (state && state.evilCount > 0 ? '（' + state.evilCount + ' 只）' : ''), enabled: !!(state && state.evilCount > 0), click: () => engine.clearEvils() },
     { label: '免打扰模式（不繁衍邪番茄）', type: 'checkbox', checked: !!(state && state.config && state.config.dnd), click: mi => engine.setConfig('dnd', mi.checked) },
     { type: 'separator' },
     { label: '退出 badbad_tomato', click: () => app.quit() }
@@ -269,6 +270,7 @@ function setupIPC() {
       case 'demo-rhythm': engine.loadDemoRhythm(); break;
       case 'evil-clicked': engine.evilClicked(); break;
       case 'trash-evil': engine.trashEvil(payload && payload.slot); break;
+      case 'clear-evils': engine.clearEvils(); break;
       case 'minimize-timer': minimizeTimer(); break;
       case 'restore-timer': restoreTimer(); break;
       case 'mini-drag-move':
