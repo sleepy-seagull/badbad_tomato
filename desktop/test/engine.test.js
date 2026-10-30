@@ -3,7 +3,7 @@
  * 经典番茄钟规则（2026-10 重构）：
  *  番茄固定 25 分钟 / 总时长语义（25+5 循环）/ 延长 1:1 入储备、隔天折半
  *  每 4 番茄长休息 / 收尾截断 / 选择面板超时自动收工
- *  宽限与爆炸 / 邪番茄繁衍与驱散 / 进化升降级 / 储备过期与上限 / 波峰判定
+ *  宽限与爆炸 / 邪番茄繁衍与驱散 / 垃圾桶封锁（专注收集/休息放出/手动 5 分钟）/ 进化升降级 / 储备过期与上限 / 波峰判定
  * ============================================================ */
 'use strict';
 const Engine = require('../main/engine');
@@ -305,6 +305,122 @@ section('完成番茄驱散邪番茄');
   ok(e.snapshot().evilCount === 2, '开工不驱散');
   e._advance(25 * MIN + 10);
   ok(e.snapshot().evilCount === 1, '完成一个番茄驱散一只');
+}
+
+/* ---------- 垃圾桶封锁 ---------- */
+function makePersistentEngine(demo) {
+  const store = {
+    _d: null,
+    load() {
+      return this._d ? JSON.parse(JSON.stringify(this._d)) : {
+        config: { work: 25, break: 5, longBreak: 30, grace: 30, sessionTotal: 90, sound: true, theme: 'dark', demo: !!demo, dnd: false },
+        stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [], trashSlots: [] },
+        daily: { date: realToday(), completed: 0, exploded: 0 },
+        history: [], continueEvents: [], recentTasks: []
+      };
+    },
+    save(d) { this._d = JSON.parse(JSON.stringify(d)); },
+    clear() { this._d = null; }
+  };
+  let t = 1000000000000;
+  const eng = new Engine(store, () => t);
+  eng._advance = ms => { t += ms; eng.tick(t); };
+  eng._now = () => t;
+  eng._store = store;
+  return eng;
+}
+
+section('垃圾桶：专注开始自动收集，休息周期放出，桶内驱散同步清理');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 爆炸 → 1 只
+  e._advance(31 * 1000);                   // 2 只
+  let s = e.snapshot();
+  ok(s.evilCount === 2 && s.trashCount === 0, '桌面 2 只，桶内 0');
+  e.startWork();                           // 专注开始：自动收集
+  s = e.snapshot();
+  ok(s.trashCount === 2 && s.evilSlots.length === 2, '开工自动收集 2 只进桶');
+  ok(s.trashSlots.every(t => t.releaseAt === 0), '自动收集封锁至下个休息周期（releaseAt=0）');
+  e._advance(25 * MIN + 10);               // 完成番茄：驱散一只（桶内）
+  s = e.snapshot();
+  ok(s.evilCount === 1 && s.trashCount === 1, '桶内驱散一只，封锁记录同步清理，实际 ' + s.evilCount + '/' + s.trashCount);
+  e.beginBreak();                          // 进入休息周期 → 放出
+  s = e.snapshot();
+  ok(s.trashCount === 0 && s.evilSlots.length === 1, '休息开始，桶内邪番茄全部放出');
+}
+
+section('垃圾桶：非专注拖入封锁 5 分钟，到期自动释放');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 爆炸 → 1 只（桌面）
+  const slot = e.snapshot().evilSlots[0];
+  ok(e.trashEvil(slot) === true, '拖入垃圾桶成功');
+  let s = e.snapshot();
+  ok(s.trashCount === 1, '桶内 1 只');
+  ok(s.trashSlots[0].releaseAt > e._now(), '释放时间戳已设定');
+  ok(e.trashEvil(99) === false, '无效 slot 拒绝');
+  ok(e.trashEvil(slot) === false, '已在桶内拒绝重复封锁');
+  e._advance(4.9 * MIN);
+  ok(e.snapshot().trashCount === 1, '4.9 分钟未到期');
+  e._advance(0.2 * MIN);
+  s = e.snapshot();
+  ok(s.trashCount === 0 && s.evilSlots.includes(slot), '5 分钟到期自动释放回桌面');
+}
+
+section('垃圾桶：演示模式封锁缩放为 5 秒');
+{
+  const e = makeEngine(true);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);              // 爆炸
+  const slot = e.snapshot().evilSlots[0];
+  e.trashEvil(slot);
+  const ra = e.snapshot().trashSlots[0].releaseAt;
+  ok(ra - e._now() === 5000, '演示模式封锁 5 秒（5min / 60 倍速）');
+  e._advance(5200);
+  ok(e.snapshot().trashCount === 0, '演示 5 秒后释放');
+}
+
+section('垃圾桶：重启恢复，无限期封锁保留，过期封锁清理');
+{
+  // 无限期封锁（专注自动收集）重启后保留
+  const e = makePersistentEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);
+  e.beginBreak();
+  e._advance(5 * MIN + 10);
+  e._advance(30 * 1000 + 10);
+  e._advance(31 * 1000);                   // 2 只
+  e.startWork();                           // 自动收集
+  ok(e.snapshot().trashCount === 2, '收集 2 只进桶');
+  const t2 = e._now() + 10 * 1000;
+  const e2 = new Engine(e._store, () => t2);
+  e2.restore();
+  ok(e2.snapshot().trashCount === 2, '重启后无限期封锁保留（等下个休息周期）');
+  ok(e2.snapshot().phase === 'exploded', '重启恢复爆炸现场');
+  // 过期的手动封锁重启后被清理
+  const e3 = makePersistentEngine(false);
+  e3.startWork();
+  e3._advance(25 * MIN + 10);
+  e3.beginBreak();
+  e3._advance(5 * MIN + 10);
+  e3._advance(30 * 1000 + 10);             // 1 只
+  const slot3 = e3.snapshot().evilSlots[0];
+  e3.trashEvil(slot3);
+  const t3 = e3._now() + 6 * MIN;
+  const e4 = new Engine(e3._store, () => t3);
+  e4.restore();
+  ok(e4.snapshot().trashCount === 0 && e4.snapshot().evilSlots.includes(slot3), '重启清理已过期的手动封锁');
 }
 
 section('进化：2→L2 3→L3 5→L4 单日8番茄→L5，爆炸降级');

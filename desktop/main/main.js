@@ -268,6 +268,7 @@ function setupIPC() {
       case 'clear-data': engine.clearData(); break;
       case 'demo-rhythm': engine.loadDemoRhythm(); break;
       case 'evil-clicked': engine.evilClicked(); break;
+      case 'trash-evil': engine.trashEvil(payload && payload.slot); break;
       case 'minimize-timer': minimizeTimer(); break;
       case 'restore-timer': restoreTimer(); break;
       case 'mini-drag-move':

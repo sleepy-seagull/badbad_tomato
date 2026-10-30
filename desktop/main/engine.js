@@ -24,7 +24,7 @@
   const LONG_EVERY = 4;            // 每连续 N 个番茄 → 长休息
   const RESERVE_CAP = 30;          // 储备池上限（分钟）
   const STALE_RATIO = 0.5;        // 隔天储备折算比例 1:0.5
-  const EVIL_MAX = 8;             // 邪番茄繁衍上限
+  const EVIL_MAX = 8;             // 邪恶番茄繁衍上限
   const HISTORY_CAP = 2000;
   const EVENTS_CAP = 500;
 
@@ -82,6 +82,7 @@
         }
       }
       st.reservePool = 0; // 旧标量退役，现按条目动态折算
+      if (!Array.isArray(st.trashSlots)) st.trashSlots = []; // 垃圾桶封锁：[{slot, releaseAt}]（releaseAt=0 表示封锁至下个休息周期）
     }
 
     /* ---------- 事件系统 ---------- */
@@ -113,6 +114,8 @@
         consecutive: this.data.stats.consecutive,
         evilCount: this.data.stats.evilCount,
         evilSlots: this.data.stats.evilSlots.slice(),
+        trashCount: (this.data.stats.trashSlots || []).length,
+        trashSlots: (this.data.stats.trashSlots || []).map(t => ({ slot: t.slot, releaseAt: t.releaseAt })),
         reservePool: this._effectiveReserve(),
         reserveExpireAt: this.data.stats.reserveExpireAt,
         dailyCompleted: this.data.daily.completed,
@@ -181,9 +184,22 @@
         this._beginBreakInternal(true);
       }
 
-      // 邪番茄繁衍（真实间隔 30s，演示 0.5s）
+      // 邪恶番茄繁衍（真实间隔 30s，演示 0.5s）
       if (st.phase === 'exploded' && now >= st.nextSpawnAt && !this.data.config.dnd) {
         this._spawnEvil();
+      }
+      // 垃圾桶封锁到期释放（手动拖入的 5 分钟封锁）
+      const trash = this.data.stats.trashSlots;
+      if (trash.length) {
+        let released = 0;
+        for (let i = trash.length - 1; i >= 0; i--) {
+          if (trash[i].releaseAt && now >= trash[i].releaseAt) { trash.splice(i, 1); released++; }
+        }
+        if (released) {
+          this._ui('toast', { msg: '封锁结束 · 邪恶番茄回来了', kind: 'warn' });
+          this._ui('sound', { name: 'evilFree' });
+          this._bump(); this._state(); this._save();
+        }
       }
       // 储备过期
       if (this.data.stats.reserveEntries.length > 0 && this.data.stats.reserveExpireAt && now >= this.data.stats.reserveExpireAt) {
@@ -242,10 +258,8 @@
       st.remainingMs = st.totalMs;
       st.notifiedChoice = false;
       this._ui('sound', { name: 'start' });
+      this._collectAllEvils(); // 专注开始：桌面邪番茄自动收进垃圾桶，封锁至下个休息周期
       this._state(); this._save();
-      if (this.data.stats.evilCount > 0) {
-        this._ui('toast', { msg: '带着 ' + this.data.stats.evilCount + ' 只邪番茄作战，完成番茄可驱散一只', kind: 'warn', dur: 3600 });
-      }
     }
 
     pauseWork() {
@@ -320,7 +334,7 @@
     clearData() {
       this.data = {
         config: { work: 25, break: 5, longBreak: 30, grace: 30, sessionTotal: 90, sound: true, theme: 'dark', demo: false, dnd: false },
-        stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [] },
+        stats: { level: 1, consecutive: 0, reserveEntries: [], reserveExpireAt: 0, evilCount: 0, evilSlots: [], trashSlots: [] },
         daily: { date: todayStr(), completed: 0, exploded: 0 },
         history: [], continueEvents: [], recentTasks: []
       };
@@ -360,6 +374,40 @@
 
     evilClicked() { this._ui('sound', { name: 'evilSpawn' }); }
 
+    /* ---------- 垃圾桶封锁 ----------
+       专注开始自动收集（封锁至下个休息周期）；非专注时可拖入封锁 5 分钟 */
+    _collectAllEvils() {
+      const stats = this.data.stats;
+      const free = stats.evilSlots.filter(slot => !stats.trashSlots.some(t => t.slot === slot));
+      if (!free.length) return;
+      free.forEach(slot => stats.trashSlots.push({ slot, releaseAt: 0 })); // 0 = 封锁至下个休息周期
+      this._ui('toast', { msg: free.length + ' 只邪恶番茄被收进垃圾桶 · 休息时放出', kind: 'good' });
+      this._ui('sound', { name: 'evilTrash' });
+      this._bump();
+    }
+
+    /* 手动拖入垃圾桶：封锁 5 分钟（演示 5 秒） */
+    trashEvil(slot) {
+      const stats = this.data.stats;
+      slot = Number(slot);
+      if (!stats.evilSlots.includes(slot)) return false;
+      if (stats.trashSlots.some(t => t.slot === slot)) return false;
+      stats.trashSlots.push({ slot, releaseAt: this.now() + 5 * 60000 / (this.data.config.demo ? 60 : 1) });
+      this._ui('toast', { msg: '邪恶番茄已封锁 5 分钟', kind: 'good' });
+      this._ui('sound', { name: 'evilTrash' });
+      this._bump(); this._state(); this._save();
+      return true;
+    }
+
+    _releaseAllTrashed(msg) {
+      const trash = this.data.stats.trashSlots;
+      if (!trash.length) return;
+      trash.length = 0;
+      if (msg) this._ui('toast', { msg, kind: 'good' });
+      this._ui('sound', { name: 'evilFree' });
+      this._bump();
+    }
+
     /* ---------- 核心流程（内部） ---------- */
     _onWorkSegmentEnd(auto) {
       const st = this.rt;
@@ -376,7 +424,7 @@
         st.sessionPomodoros++;
         this.data.daily.completed++;
         this.data.stats.consecutive++;
-        const evilBefore = this.data.stats.evilCount; // 归因：本轮番茄是在几只邪番茄压力下完成的
+        const evilBefore = this.data.stats.evilCount; // 归因：本轮番茄是在几只邪恶番茄压力下完成的
         if (evilBefore > 0) this._clearOneEvil();
         this._checkLevelUp();
         const segMin = Math.max(1, Math.round(st.totalMs / 60000));
@@ -449,6 +497,7 @@
       st.remainingMs = st.totalMs;
       st.choiceDeadline = 0;
       const eff = this._effectiveReserve();
+      this._releaseAllTrashed('休息时间 · 垃圾桶里的邪恶番茄被放出来了'); // 封锁至下个休息周期 → 释放
       this._bump();
       this._state(); this._save();
       if (withToast) {
@@ -520,7 +569,7 @@
       if (!this.data.config.dnd) {
         st.nextSpawnAt = this.now() + 30000 / (this.data.config.demo ? 60 : 1);
       }
-      this._notify('番茄爆炸了！', '邪番茄开始繁衍，完成工作周期才能驱散它们。');
+      this._notify('番茄爆炸了！', '邪恶番茄开始繁衍，完成工作周期才能驱散它们。');
       this._state(); this._save();
     }
 
@@ -603,7 +652,7 @@
       return r1(sum);
     }
 
-    /* ---------- 邪番茄 ---------- */
+    /* ---------- 邪恶番茄 ---------- */
     _spawnEvil() {
       const stats = this.data.stats;
       if (stats.evilCount >= EVIL_MAX) { this.rt.nextSpawnAt = 0; return; }
@@ -621,13 +670,15 @@
     _clearOneEvil() {
       const stats = this.data.stats;
       if (stats.evilCount <= 0) return;
-      stats.evilSlots.pop();
+      const slot = stats.evilSlots.pop();
       stats.evilCount--;
+      const ti = stats.trashSlots.findIndex(t => t.slot === slot); // 桶内驱散：同步清理封锁记录
+      if (ti >= 0) stats.trashSlots.splice(ti, 1);
       if (stats.evilCount === 0) {
         this.rt.nextSpawnAt = 0;
-        this._ui('toast', { msg: '邪番茄已全部驱散！', kind: 'good' });
+        this._ui('toast', { msg: '邪恶番茄已全部驱散！', kind: 'good' });
       } else {
-        this._ui('toast', { msg: '驱散一只邪番茄，还剩 ' + stats.evilCount + ' 只', kind: 'good' });
+        this._ui('toast', { msg: '驱散一只邪恶番茄，还剩 ' + stats.evilCount + ' 只', kind: 'good' });
       }
       this._bump();
     }
@@ -705,18 +756,25 @@
       st.remainingMs = st.totalMs;
       st.sessionRemainingMs = 0; st.sessionPomodoros = 0; st.sessionWorkMs = 0;
       st.choiceDeadline = 0;
-      // 恢复上次爆炸现场：邪番茄仍在，必须完成周期驱散
+      // 恢复上次爆炸现场：邪恶番茄仍在，必须完成周期驱散
       if (this.data.stats.evilCount > 0 && this.data.stats.evilSlots.length > 0) {
         st.phase = 'exploded';
         if (!this.data.config.dnd) {
           st.nextSpawnAt = this.now() + 30000 / (this.data.config.demo ? 60 : 1);
         }
-        this._ui('toast', { msg: '上次爆炸的 ' + this.data.stats.evilCount + ' 只邪番茄还在！完成周期驱散它们', kind: 'evil', dur: 4000 });
+        this._ui('toast', { msg: '上次爆炸的 ' + this.data.stats.evilCount + ' 只邪恶番茄还在！完成周期驱散它们', kind: 'evil', dur: 4000 });
       }
       // 恢复未过期的储备
       if (this.data.stats.reserveEntries.length > 0 && this.data.stats.reserveExpireAt && this.data.stats.reserveExpireAt <= this.now()) {
         this.data.stats.reserveEntries = [];
         this.data.stats.reserveExpireAt = 0;
+      }
+      // 清理已到期的手动封锁（无限期封锁保留，等下个休息周期放出）
+      const trash = this.data.stats.trashSlots;
+      if (trash.length) {
+        const nowTs = this.now();
+        const kept = trash.filter(t => !(t.releaseAt && t.releaseAt <= nowTs));
+        if (kept.length !== trash.length) this.data.stats.trashSlots = kept;
       }
       this._schedulePeakReminder();
       this._state();

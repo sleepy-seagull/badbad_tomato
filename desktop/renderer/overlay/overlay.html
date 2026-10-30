@@ -6,27 +6,33 @@
 <link rel="stylesheet" href="../common/tokens.css">
 <style>
   html, body { background: transparent; height: 100%; overflow: hidden; }
-  body { margin: 0; }
-  .evil-tomato-el {
-    position: fixed; cursor: pointer;
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-    will-change: transform;
+  body { margin: 0; user-select: none; }
+
+  /* 邪恶番茄：外层由 JS 物理引擎接管 transform（漂浮/推开/碰撞/拖动），
+     内层负责 spawn/hover/jiggle 动画与速度倾斜，互不冲突 */
+  .evil-tomato-el { position: fixed; left: 0; top: 0; will-change: transform; z-index: 5; }
+  .evil-inner {
+    cursor: grab; will-change: transform, rotate;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+    transition: filter 0.2s ease;
   }
-  .evil-tomato-el svg { overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
-  .evil-tomato-el.spawn { animation: evilSpawnIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .evil-inner.grabbing { cursor: grabbing; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+  .evil-inner svg { overflow: visible; display: block; }
+  .evil-inner.spawn { animation: evilSpawnIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
   @keyframes evilSpawnIn {
     0% { transform: scale(0) rotate(-90deg); opacity: 0; }
     60% { transform: scale(1.25) rotate(8deg); opacity: 1; }
     100% { transform: scale(1) rotate(0); opacity: 1; }
   }
-  .evil-tomato-el:hover { transform: scale(1.18) rotate(-4deg); }
-  .evil-tomato-el.jiggle { animation: evilJiggle 0.45s ease; }
+  .evil-tomato-el:hover .evil-inner { transform: scale(1.18) rotate(-4deg); }
+  .evil-inner.jiggle { animation: evilJiggle 0.45s ease; }
   @keyframes evilJiggle {
     0%, 100% { transform: rotate(0); }
     25% { transform: rotate(-12deg) scale(1.1); }
     50% { transform: rotate(10deg) scale(0.95); }
     75% { transform: rotate(-6deg); }
   }
+
   .evil-say {
     position: fixed; pointer-events: none;
     background: var(--card); color: var(--danger);
@@ -43,10 +49,51 @@
     border-right: 2px solid var(--danger); border-bottom: 2px solid var(--danger);
     transform: translateX(-50%) rotate(45deg);
   }
+
+  /* 垃圾桶：右下角常驻（overlay 显示期间），拖番茄靠近开盖，桶内计数徽标 */
+  #trash {
+    position: fixed; right: 22px; bottom: 18px; z-index: 4;
+    width: 88px; height: 104px;
+    display: flex; align-items: flex-end; justify-content: center;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    opacity: 0.85;
+  }
+  #trash:hover, #trash.open { opacity: 1; transform: scale(1.1); }
+  #trash svg { overflow: visible; }
+  #trash .lid-group { transform-origin: 44px 20px; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  #trash.open .lid-group { transform: translateY(-12px) rotate(-26deg); }
+  #trash .bin-body { fill: var(--card); stroke: var(--danger); stroke-width: 2.5; }
+  #trash .lid-part { fill: var(--card); stroke: var(--danger); stroke-width: 2.5; }
+  #trash .stripe { stroke: var(--danger); stroke-width: 2; opacity: 0.4; stroke-linecap: round; }
+  #trash-badge {
+    position: absolute; top: -4px; right: 2px;
+    min-width: 24px; height: 24px; border-radius: 12px;
+    background: var(--danger); color: #fff;
+    font-family: var(--font-cartoon); font-size: 13px; font-weight: bold;
+    display: none; align-items: center; justify-content: center;
+    padding: 0 6px; box-sizing: border-box;
+    border: 2px solid var(--card);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+  #trash.has-items #trash-badge { display: flex; }
 </style>
 </head>
 <body>
   <div id="stage"></div>
+  <div id="trash" title="把邪恶番茄拖进来封锁 5 分钟">
+    <svg width="76" height="88" viewBox="0 0 88 88">
+      <g class="lid-group">
+        <rect class="lid-part" x="26" y="12" width="36" height="8" rx="4"/>
+        <rect class="lid-part" x="40" y="4" width="10" height="9" rx="4"/>
+      </g>
+      <path class="bin-body" d="M24 26 L64 26 L60 78 Q59.4 84 53 84 L35 84 Q28.6 84 28 78 Z"/>
+      <line class="stripe" x1="38" y1="34" x2="40" y2="76"/>
+      <line class="stripe" x1="50" y1="34" x2="48" y2="76"/>
+    </svg>
+    <div id="trash-badge">0</div>
+  </div>
   <script src="../common/tomato.js"></script>
   <script src="../common/sound.js"></script>
   <script src="../../main/engine.js"></script>
@@ -55,71 +102,298 @@
   <script>
   (function () {
     'use strict';
-    /* 全屏透明覆盖层：邪番茄按 slot 百分比散布在桌面边缘
-     * 点击穿透 + forward；悬停到番茄上时恢复交互（overlay-interact） */
+    /* 全屏透明覆盖层：邪恶番茄物理系统 + 垃圾桶
+     * - 漂浮：慢速自由移动 + 随机换向 + 边界反弹
+     * - 热区排斥：鼠标靠近（穿透 forward 的 mousemove 全程可见）即被自然推开
+     * - 互碰：圆形弹性碰撞，互相推开
+     * - 拖动：按住拖走，松手带惯性；拖入垃圾桶 → 封锁 5 分钟
+     * - 鼠标策略：仅悬停/拖动番茄时请求可交互（overlay-interact），其余全程点击穿透 */
     const stage = document.getElementById('stage');
-    const SAYS = ['炸了！', '嘿嘿', '再摸呀', '催你开工', '就知道拖', '摸鱼第一名', '再来一只？', '跑不掉的'];
-    let renderedSlots = [];
-
-    // 12 个边缘槽位（%定位，避开中央工作区）
+    const trashEl = document.getElementById('trash');
+    const badgeEl = document.getElementById('trash-badge');
+    const SAYS = ['炸了！', '嘿嘿', '摸鱼不可耻但有用', '开工啦开工啦', '极品邪恶小番茄上吊中', '救救我救救我我需要找舅舅', '再来一只？', '放开我！', '垃圾桶是胡说的'];
     const SLOT_POS = [
       [4, 12], [12, 4], [88, 4], [96, 12], [96, 60], [4, 60],
       [4, 88], [12, 96], [50, 96], [88, 96], [96, 88], [78, 4]
     ];
+    const MARGIN = 6;
 
-    function render(s) {
-      window.BADBAD_STATE = s;
-      const slots = s.evilSlots || [];
-      const added = slots.filter(x => !renderedSlots.includes(x));
-      slots.forEach(slot => {
-        if (stage.querySelector('[data-slot="' + slot + '"]')) return;
-        const pos = SLOT_POS[slot % 12];
-        const size = 56 + Math.floor(Math.random() * 3) * 10;
-        const el = document.createElement('div');
-        el.className = 'evil-tomato-el' + (added.includes(slot) ? ' spawn' : '');
-        el.dataset.slot = slot;
-        // 边缘对齐：按槽位百分比吸附到对应边
-        el.style.left = 'calc(' + pos[0] + '% - ' + (pos[0] < 10 ? 0 : size) + 'px + ' + (Math.random() * 30 - 15) + 'px)';
-        el.style.top = 'calc(' + pos[1] + '% - ' + (pos[1] < 10 ? -8 : size) + 'px + ' + (Math.random() * 20 - 10) + 'px)';
-        el.innerHTML = TomatoSVG.evilSvg(size);
-        el.addEventListener('mouseenter', () => {
-          badbad.action('overlay-interact', true);
-          showSay(el);
-        });
-        el.addEventListener('mouseleave', () => {
-          badbad.action('overlay-interact', false);
-          hideSay();
-        });
-        el.addEventListener('click', () => {
-          el.classList.remove('jiggle'); void el.offsetWidth; el.classList.add('jiggle');
-          Sound.play('evilSpawn');
-          badbad.action('evil-clicked');
-        });
-        stage.appendChild(el);
-      });
-      // 清理已驱散的
-      Array.from(stage.children).forEach(el => {
-        const slot = Number(el.dataset.slot);
-        if (!slots.includes(slot)) {
-          el.remove();
-          hideSay();
-        }
-      });
-      renderedSlots = slots.slice();
+    const tomatos = new Map();   // slot -> 物理对象
+    let prevTrash = new Set();   // 上一帧垃圾桶内的 slot（用于"释放重现"从桶口出生）
+    let W = window.innerWidth, H = window.innerHeight;
+    const mouse = { x: -9999, y: -9999, seen: false };
+    let drag = null;             // { o, grabDX, grabDY, sx, sy, moved }
+    let dragJustMoved = false;   // 供 click 事件抑制拖后误触
+    let interactOn = false;
+    let sayEl = null, sayFor = -1, sayAt = 0;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function setInteract(on) {
+      if (on === interactOn) return;
+      interactOn = on;
+      badbad.action('overlay-interact', on);
     }
 
-    let sayEl = null;
-    function showSay(anchor) {
+    function hitTomato(x, y) {
+      for (const o of tomatos.values()) {
+        const cx = o.x + o.size / 2, cy = o.y + o.size / 2;
+        const dx = x - cx, dy = y - cy;
+        if (dx * dx + dy * dy <= (o.r + 5) * (o.r + 5)) return o;
+      }
+      return null;
+    }
+
+    function nearTrash(cx, cy) {
+      const r = trashEl.getBoundingClientRect();
+      return cx > r.left - 16 && cx < r.right + 16 && cy > r.top - 16 && cy < r.bottom + 16;
+    }
+
+    /* ---------- 生成 / 移除 ---------- */
+    function makeTomato(slot, fromTrash) {
+      const size = 56 + Math.floor(Math.random() * 3) * 10;
+      const el = document.createElement('div');
+      el.className = 'evil-tomato-el';
+      const inner = document.createElement('div');
+      inner.className = 'evil-inner spawn';
+      inner.innerHTML = TomatoSVG.evilSvg(size);
+      el.appendChild(inner);
+      let x, y, angle = Math.random() * Math.PI * 2, speed = 40;
+      if (fromTrash) {
+        const r = trashEl.getBoundingClientRect();
+        x = r.left + r.width / 2 - size / 2;
+        y = r.top - size * 0.45;
+        angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.8; // 从桶口向上弹出
+        speed = 150;
+      } else {
+        const pos = SLOT_POS[slot % 12];
+        x = pos[0] / 100 * W - (pos[0] < 10 ? 0 : size) + (Math.random() * 30 - 15);
+        y = pos[1] / 100 * H - (pos[1] < 10 ? -8 : size) + (Math.random() * 20 - 10);
+      }
+      const o = {
+        slot, el, inner, size, r: size / 2,
+        x: clamp(x, MARGIN, Math.max(MARGIN, W - size - MARGIN)),
+        y: clamp(y, MARGIN, Math.max(MARGIN, H - size - MARGIN)),
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        angle, wanderT: 1 + Math.random() * 2, seed: Math.random(), tilt: 0
+      };
+      return o;
+    }
+
+    function flyToTrash(o) { // 被收进桶：飞向桶口缩小消失
+      const r = trashEl.getBoundingClientRect();
+      const tx = r.left + r.width / 2 - o.size / 2;
+      const ty = r.top + r.height / 2 - o.size / 2;
+      o.el.style.transition = 'transform 0.28s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.28s ease-in';
+      o.el.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(0.15) rotate(50deg)';
+      o.el.style.opacity = '0';
+      setTimeout(() => o.el.remove(), 300);
+    }
+
+    function removeTomato(o, toTrash) {
+      tomatos.delete(o.slot);
+      if (toTrash) flyToTrash(o); // 被收进垃圾桶
+      else {                      // 被驱散：原地缩小消失
+        o.el.style.transition = 'transform 0.2s ease-in, opacity 0.2s ease-in';
+        o.el.style.opacity = '0';
+        o.el.style.transform += ' scale(0)';
+        setTimeout(() => o.el.remove(), 220);
+      }
+    }
+
+    /* ---------- 状态渲染 ---------- */
+    function render(s) {
+      window.BADBAD_STATE = s;
+      W = window.innerWidth; H = window.innerHeight;
+      const trashSet = new Set((s.trashSlots || []).map(t => t.slot));
+      const badge = s.trashCount || 0;
+      badgeEl.textContent = badge;
+      trashEl.classList.toggle('has-items', badge > 0);
+      const deskSlots = (s.evilSlots || []).filter(sl => !trashSet.has(sl));
+      deskSlots.forEach(slot => {
+        if (tomatos.has(slot)) return;
+        const o = makeTomato(slot, prevTrash.has(slot)); // 上帧在桶内 → 从桶口释放
+        tomatos.set(slot, o);
+        stage.appendChild(o.el);
+      });
+      Array.from(tomatos.values()).forEach(o => {
+        if (!deskSlots.includes(o.slot)) removeTomato(o, trashSet.has(o.slot));
+      });
+      prevTrash = trashSet;
+    }
+
+    /* ---------- 物理 ---------- */
+    function step(o, dt) {
+      if (drag && drag.o === o) {
+        // 拖动：直接跟随鼠标（钳制屏内），速度低通滤波用于松手惯性
+        const tx = clamp(mouse.x - drag.grabDX, MARGIN, Math.max(MARGIN, W - o.size - MARGIN));
+        const ty = clamp(mouse.y - drag.grabDY, MARGIN, Math.max(MARGIN, H - o.size - MARGIN));
+        const ivx = (tx - o.x) / Math.max(dt, 0.008);
+        const ivy = (ty - o.y) / Math.max(dt, 0.008);
+        o.vx += (ivx - o.vx) * 0.5;
+        o.vy += (ivy - o.vy) * 0.5;
+        o.x = tx; o.y = ty;
+        return;
+      }
+      // 漂浮：随机换向 + 向基线速度缓慢回归
+      o.wanderT -= dt;
+      if (o.wanderT <= 0) {
+        o.wanderT = 2.5 + Math.random() * 3;
+        o.angle += (Math.random() - 0.5) * Math.PI * 1.2;
+      }
+      const base = 18 + o.seed * 14;
+      o.vx += (Math.cos(o.angle) * base - o.vx) * 0.8 * dt;
+      o.vy += (Math.sin(o.angle) * base - o.vy) * 0.8 * dt;
+      // 鼠标热区排斥：靠近即被自然推开（力随距离衰减）
+      if (mouse.seen) {
+        const cx = o.x + o.size / 2, cy = o.y + o.size / 2;
+        const dx = cx - mouse.x, dy = cy - mouse.y;
+        const d = Math.hypot(dx, dy);
+        const R = o.r + 66;
+        if (d < R && d > 0.001) {
+          const f = 2600 * (1 - d / R) * dt;
+          o.vx += dx / d * f;
+          o.vy += dy / d * f;
+        }
+      }
+      // 边界反弹
+      if (o.x < MARGIN) { o.x = MARGIN; o.vx = Math.abs(o.vx); o.angle = Math.PI - o.angle; }
+      if (o.x > W - o.size - MARGIN) { o.x = W - o.size - MARGIN; o.vx = -Math.abs(o.vx); o.angle = Math.PI - o.angle; }
+      if (o.y < MARGIN) { o.y = MARGIN; o.vy = Math.abs(o.vy); o.angle = -o.angle; }
+      if (o.y > H - o.size - MARGIN) { o.y = H - o.size - MARGIN; o.vy = -Math.abs(o.vy); o.angle = -o.angle; }
+      // 限速
+      const sp = Math.hypot(o.vx, o.vy);
+      if (sp > 520) { o.vx *= 520 / sp; o.vy *= 520 / sp; }
+    }
+
+    function collide() {
+      const arr = Array.from(tomatos.values());
+      for (let i = 0; i < arr.length; i++) {
+        for (let j = i + 1; j < arr.length; j++) {
+          const a = arr[i], b = arr[j];
+          let dx = (b.x + b.size / 2) - (a.x + a.size / 2);
+          let dy = (b.y + b.size / 2) - (a.y + a.size / 2);
+          let d = Math.hypot(dx, dy);
+          const minD = a.r + b.r + 2;
+          if (d >= minD) continue;
+          if (d < 0.001) { dx = 1; dy = 0; d = 1; }
+          const nx = dx / d, ny = dy / d;
+          const overlap = minD - d;
+          const aDrag = !!(drag && drag.o === a), bDrag = !!(drag && drag.o === b);
+          const sa = aDrag ? 0 : (bDrag ? 1 : 0.5); // 拖动方视为无限质量，全推开对方
+          a.x -= nx * overlap * sa; a.y -= ny * overlap * sa;
+          b.x += nx * overlap * (1 - sa); b.y += ny * overlap * (1 - sa);
+          const avn = a.vx * nx + a.vy * ny;
+          const bvn = b.vx * nx + b.vy * ny;
+          if (avn - bvn > 0) { // 正在相互接近：法向速度交换（等质量弹性）
+            if (aDrag) { b.vx += (avn - bvn) * nx; b.vy += (avn - bvn) * ny; }
+            else if (bDrag) { a.vx -= (avn - bvn) * nx; a.vy -= (avn - bvn) * ny; }
+            else {
+              a.vx += (bvn - avn) * nx; a.vy += (bvn - avn) * ny;
+              b.vx += (avn - bvn) * nx; b.vy += (avn - bvn) * ny;
+            }
+          }
+        }
+      }
+    }
+
+    function draw() {
+      tomatos.forEach(o => {
+        o.el.style.transform = 'translate(' + Math.round(o.x) + 'px,' + Math.round(o.y) + 'px)';
+        const target = clamp(o.vx * 0.018, -10, 10);
+        o.tilt += (target - o.tilt) * 0.15;
+        o.inner.style.rotate = o.tilt.toFixed(2) + 'deg';
+      });
+    }
+
+    let lastT = performance.now();
+    function frame(t) {
+      const dt = Math.min(0.05, (t - lastT) / 1000) || 0.016;
+      lastT = t;
+      W = window.innerWidth; H = window.innerHeight;
+      tomatos.forEach(o => step(o, dt));
+      collide();
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    /* ---------- 气泡 ---------- */
+    function showSay(o) {
       hideSay();
       sayEl = document.createElement('div');
       sayEl.className = 'evil-say';
       sayEl.textContent = SAYS[Math.floor(Math.random() * SAYS.length)];
-      const r = anchor.getBoundingClientRect();
-      sayEl.style.left = (r.left + r.width / 2) + 'px';
-      sayEl.style.top = (r.top - 8) + 'px';
+      sayEl.style.left = (o.x + o.size / 2) + 'px';
+      sayEl.style.top = (o.y - 8) + 'px';
       document.body.appendChild(sayEl);
     }
     function hideSay() { if (sayEl) { sayEl.remove(); sayEl = null; } }
+    function updateSay(o) {
+      if (o) {
+        const t = performance.now();
+        if (sayFor !== o.slot && t - sayAt > 2500) { showSay(o); sayFor = o.slot; sayAt = t; }
+      } else hideSay();
+    }
+
+    /* ---------- 鼠标交互（穿透 forward 下 mousemove 全程可达） ---------- */
+    document.addEventListener('mousemove', e => {
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true;
+      if (drag) {
+        if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+        const o = drag.o;
+        trashEl.classList.toggle('open', nearTrash(o.x + o.size / 2, o.y + o.size / 2));
+        setInteract(true);
+      } else {
+        const o = hitTomato(e.clientX, e.clientY);
+        setInteract(!!o);
+        updateSay(o);
+      }
+    });
+
+    document.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      const o = hitTomato(e.clientX, e.clientY);
+      if (!o) return;
+      e.preventDefault();
+      drag = { o, grabDX: e.clientX - o.x, grabDY: e.clientY - o.y, sx: e.clientX, sy: e.clientY, moved: false };
+      o.inner.classList.add('grabbing');
+      setInteract(true);
+      hideSay();
+    });
+
+    document.addEventListener('mouseup', e => {
+      if (!drag) return;
+      const o = drag.o;
+      const moved = drag.moved;
+      drag = null;
+      dragJustMoved = moved;
+      o.inner.classList.remove('grabbing');
+      trashEl.classList.remove('open');
+      if (moved && nearTrash(o.x + o.size / 2, o.y + o.size / 2)) {
+        tomatos.delete(o.slot);
+        flyToTrash(o);
+        badbad.action('trash-evil', { slot: o.slot }); // 引擎封锁 5 分钟并广播新状态
+      } else {
+        o.vx = clamp(o.vx, -900, 900); // 惯性抛出
+        o.vy = clamp(o.vy, -900, 900);
+      }
+      setInteract(!!hitTomato(e.clientX, e.clientY));
+    });
+
+    document.addEventListener('click', e => {
+      if (dragJustMoved) { dragJustMoved = false; return; } // 拖动结束的合成 click 忽略
+      const o = hitTomato(e.clientX, e.clientY);
+      if (!o) return;
+      o.inner.classList.remove('jiggle'); void o.offsetWidth; o.inner.classList.add('jiggle');
+      Sound.play('evilSpawn');
+      badbad.action('evil-clicked');
+    });
+
+    // 兜底：番茄漂走后若残留可交互态，周期校正回穿透
+    setInterval(() => {
+      if (!drag && interactOn && !hitTomato(mouse.x, mouse.y)) setInteract(false);
+    }, 1500);
 
     badbad.onState(render);
     badbad.onUI(u => { if (u.type === 'sound') Sound.play(u.name); });

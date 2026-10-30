@@ -6,18 +6,19 @@
   root.Sound = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const G = typeof self !== 'undefined' ? self : globalThis; // 工厂作用域内取全局（wrapper 的 root 参数在此不可见）
   let ctx = null;
 
   function ensureCtx() {
     if (!ctx) {
-      try { ctx = new (root.AudioContext || root.webkitAudioContext)(); } catch (e) { return null; }
+      try { ctx = new (G.AudioContext || G.webkitAudioContext)(); } catch (e) { return null; }
     }
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
 
   function enabled() {
-    const s = root.BADBAD_STATE;
+    const s = G.BADBAD_STATE;
     return !s || !s.config || s.config.sound !== false;
   }
 
@@ -57,7 +58,9 @@
         src.connect(g).connect(ctx.destination); src.start();
       } catch (e) {}
     },
-    evilSpawn: () => { tone(200, 0, 0.12, 'square', 0.12); tone(150, 0.1, 0.18, 'square', 0.1); }
+    evilSpawn: () => { tone(200, 0, 0.12, 'square', 0.12); tone(150, 0.1, 0.18, 'square', 0.1); },
+    evilTrash: () => { tone(300, 0, 0.08, 'square', 0.13); tone(180, 0.08, 0.14, 'square', 0.12); tone(110, 0.18, 0.14, 'sine', 0.16); },
+    evilFree: () => { tone(180, 0, 0.08, 'square', 0.12); tone(300, 0.08, 0.1, 'square', 0.12); tone(450, 0.16, 0.14, 'square', 0.12); }
   };
 
   function play(name) {

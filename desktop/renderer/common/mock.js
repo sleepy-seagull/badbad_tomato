@@ -31,6 +31,7 @@
       case 'clear-data': return engine.clearData();
       case 'demo-rhythm': return engine.loadDemoRhythm();
       case 'evil-clicked': return engine.evilClicked();
+      case 'trash-evil': return engine.trashEvil(payload && payload.slot);
       case 'export-json': console.log('[export-json]', JSON.stringify(engine.getPanelData(), null, 2)); return;
       case 'export-csv': console.log('[export-csv] history rows:', engine.getPanelData().history.length); return;
       default: return; // 窗口管理类 action 在浏览器下 no-op
