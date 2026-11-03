@@ -182,6 +182,7 @@
     <div class="p-title"><b>badbad_tomato</b> · 数据面板</div>
     <div class="p-actions">
       <button class="icon-btn" id="btnWinMin" title="最小化">—</button>
+      <button class="icon-btn" id="btnQuit" title="退出应用">⏻</button>
       <button class="icon-btn" id="btnWinClose" title="关闭">×</button>
     </div>
   </div>
@@ -298,6 +299,16 @@
     <div class="modal-btns">
       <button class="btn btn-sub" id="btnCancelClear">取消</button>
       <button class="btn btn-sub" data-variant="warn" id="btnConfirmClear">确认清空</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="quitMask">
+  <div class="modal">
+    <h3>退出 badbad_tomato？</h3>
+    <p>计时进度与数据已自动保存，桌面小番茄（含垃圾桶）会一并收起。</p>
+    <div class="modal-btns">
+      <button class="btn btn-sub" id="btnCancelQuit">取消</button>
+      <button class="btn btn-sub" data-variant="warn" id="btnConfirmQuit">退出应用</button>
     </div>
   </div>
 </div>
@@ -566,6 +577,11 @@
   });
   $('btnWinMin').addEventListener('click', () => badbad.action('panel-minimize'));
   $('btnWinClose').addEventListener('click', () => badbad.action('panel-close'));
+  // 退出应用：确认后走 quit-app（主进程 app.quit，窗口含垃圾桶一并收起）
+  $('btnQuit').addEventListener('click', () => $('quitMask').classList.add('show'));
+  $('btnCancelQuit').addEventListener('click', () => $('quitMask').classList.remove('show'));
+  $('btnConfirmQuit').addEventListener('click', () => badbad.action('quit-app'));
+  $('quitMask').addEventListener('click', e => { if (e.target === $('quitMask')) $('quitMask').classList.remove('show'); });
   $('modalMask').addEventListener('click', e => { if (e.target === $('modalMask')) $('modalMask').classList.remove('show'); });
 
   /* ---------- 桥接 ---------- */

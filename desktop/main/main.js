@@ -161,7 +161,10 @@ function createOverlay() {
   });
   overlayWin.loadURL(R('overlay/overlay.html'));
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
-  overlayWin.on('close', e => { e.preventDefault(); overlayWin.hide(); overlayShown = false; });
+  // 退出（isQuitting）时放行 close：否则 app.quit() 会被拦截，垃圾桶窗口遗留在桌面
+  overlayWin.on('close', e => {
+    if (!app.isQuitting) { e.preventDefault(); overlayWin.hide(); overlayShown = false; }
+  });
   screen.on('display-metrics-changed', () => {
     if (!overlayWin || overlayWin.isDestroyed()) return;
     const nb = screen.getPrimaryDisplay().bounds;
