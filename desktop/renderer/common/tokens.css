@@ -141,10 +141,3 @@ input, select { font-family: inherit; color: inherit; }
 
 /* 番茄角色通用容器 */
 .tomato-svg { display: block; }
-
-/* 侵蚀效果（>=3 只邪番茄时 UI 轻微歪斜） */
-body.eroded { animation: erodeTilt 2.4s ease-in-out infinite; }
-@keyframes erodeTilt {
-  0%, 100% { transform: rotate(-0.25deg); }
-  50% { transform: rotate(0.25deg); }
-}

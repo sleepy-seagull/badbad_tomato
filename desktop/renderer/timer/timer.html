@@ -109,7 +109,6 @@
     transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .char-wrap svg { overflow: visible; }
-  .char-wrap.wobble { animation: wobble 2.6s ease-in-out infinite; }
   .char-wrap.pop { animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
   /* 进化瞬间（约 0.8s）：暖光迸发 + 冷暖色调渐变扩散 */
   .char-wrap.levelup { animation: evolvePop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -130,10 +129,6 @@
       rgba(94, 60, 180, 0.4) 60%,
       rgba(94, 60, 180, 0) 75%);
     animation: downgradeFlash 0.8s ease-out forwards;
-  }
-  @keyframes wobble {
-    0%, 100% { transform: translate(-50%, -52%) rotate(-2.5deg); }
-    50% { transform: translate(-50%, -52%) rotate(2.5deg); }
   }
   @keyframes popIn {
     0% { transform: translate(-50%, -52%) scale(0.55); opacity: 0; }
@@ -383,7 +378,6 @@
     S = s;
     window.BADBAD_STATE = s; // 供 sound.js 读取声音开关
     document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
-    document.body.classList.toggle('eroded', s.evilCount >= 3);
 
     // 时长输入框：新轮回回到 idle 时重置为空（= 面板默认值）
     if (s.phase === 'idle' && prevPhase && !['idle', 'exploded'].includes(prevPhase)) selectedTotalMin = null;
@@ -427,7 +421,6 @@
       : s.phase === 'exploded' ? 'exploded' : 'neutral';
     const cw = $('charWrap');
     cw.innerHTML = TomatoSVG.getSVG({ level: s.level, mode, size: 168 });
-    cw.classList.toggle('wobble', s.phase === 'break' || s.phase === 'paused' || s.phase === 'grace');
     if (s.level > prevLevel && prevLevel !== null) {
       cw.classList.remove('levelup'); void cw.offsetWidth; cw.classList.add('levelup');
     }

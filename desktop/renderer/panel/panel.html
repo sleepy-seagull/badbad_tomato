@@ -9,10 +9,12 @@
 <link rel="stylesheet" href="../common/tokens.css">
 <style>
   html, body { background: transparent; height: 100%; }
-  body { overflow: hidden; }
+  /* padding 收纳 8px 留白（此前 .panel 用 margin:8px + height:100%，
+     实际占高 100%+16px，底边被透明窗口裁掉 → 列表末条半行截断） */
+  body { overflow: hidden; padding: 8px; box-sizing: border-box; }
   .panel {
     display: flex; flex-direction: column;
-    height: 100%; margin: 8px;
+    height: 100%;
     background: var(--bg);
     border: 3px solid var(--stroke); border-radius: var(--radius);
     box-shadow: var(--shadow-hard); overflow: hidden;
@@ -360,7 +362,6 @@
     $('stToday').textContent = s.dailyCompleted;
     $('stBoom').textContent = s.dailyExploded;
     $('curLevelName').textContent = 'L' + s.level + ' ' + (LEVEL_NAMES[s.level] || '');
-    document.body.classList.toggle('eroded', s.evilCount >= 3);
   }
 
   /* ---------- 今日动态 ---------- */

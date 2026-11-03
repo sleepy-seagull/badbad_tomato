@@ -107,7 +107,8 @@ function createTimerWindow() {
     icon: ICON,
     frame: false, transparent: true, resizable: false,
     maximizable: false, fullscreenable: false, minimizable: false,
-    alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
+    alwaysOnTop: true, hasShadow: false,
+    skipTaskbar: false, // 主界面运行状态由任务栏红番茄图标代表（此前 true 导致任务栏只在面板打开时才有项）
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   };
   if (winState.timer) { opts.x = winState.timer.x; opts.y = winState.timer.y; }

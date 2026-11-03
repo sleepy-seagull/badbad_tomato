@@ -27,7 +27,6 @@
     padding: 0 4px; box-sizing: border-box;
     border: 2px solid var(--stroke);
   }
-  body.eroded .mini-wrap { animation: erodeTilt 2.4s ease-in-out infinite; }
 </style>
 </head>
 <body>
@@ -49,7 +48,6 @@
     function render(s) {
       window.BADBAD_STATE = s;
       document.documentElement.dataset.theme = s.config.theme === 'light' ? 'light' : 'dark';
-      document.body.classList.toggle('eroded', s.evilCount >= 3);
       const mode = (s.phase === 'work') ? 'focus' : s.phase === 'exploded' ? 'exploded' : 'neutral';
       wrap.innerHTML =
         (s.evilCount > 0 ? '<div class="evil-badge">' + s.evilCount + '</div>' : '') +
