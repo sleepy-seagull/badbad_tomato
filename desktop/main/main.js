@@ -182,6 +182,10 @@ function createPanelWindow() {
     minWidth: 380, minHeight: 560,
     icon: ICON,
     frame: false, transparent: true, resizable: true,
+    // 附属页面语义：挂到计时窗名下（Win32 所属窗口，层级依附主窗），
+    // 且不占任务栏入口——任务栏只保留计时窗一个红番茄进程符
+    parent: timerWin || undefined,
+    skipTaskbar: true,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   };
   if (winState.panel) { opts.x = winState.panel.x; opts.y = winState.panel.y; }
