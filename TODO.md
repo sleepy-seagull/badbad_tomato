@@ -23,6 +23,7 @@
 
 ## 已完成
 
+- [x] 【UI完善】任务栏收敛为单一进程符：panelWin 挂到 timerWin 名下（附属窗口）并 skipTaskbar，任务栏只留计时窗红番茄（3e4b112）
 - [x] 【缺陷修复】数据面板底部仍被截断：8px 留白用 margin 实现且未计入高度（100%+16px），改 body padding + border-box（768f74f）
 - [x] 【UI完善】去除自动摇晃与字体模糊：删 wobble/erodeTilt 持续动画（body 常驻 transform 会致文字发虚）（768f74f）
 - [x] 【UI完善】任务栏图标白底且仅面板出现：重绘透明底红番茄（代码生成 PNG）；计时窗常驻任务栏代表运行状态（768f74f）
