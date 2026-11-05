@@ -133,7 +133,7 @@
     let trashDrag = null;        // 垃圾桶拖动 { grabDX, grabDY, sx, sy, moved }
     let dragJustMoved = false;   // 供 click 事件抑制拖后误触
     let interactOn = false;
-    let sayEl = null, sayFor = -1, sayAt = 0;
+    let sayEl = null, sayFor = -1;
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -349,22 +349,23 @@
     }
     requestAnimationFrame(frame);
 
-    /* ---------- 气泡 ---------- */
-    function showSay(o) {
+    /* ---------- 气泡 ----------
+       悬停哪只番茄就立刻冒话，悬浮期间持续跟随鼠标；
+       换番茄换台词，拖动/移开即收起，重新碰到马上再冒 */
+    function showSay() {
       hideSay();
       sayEl = document.createElement('div');
       sayEl.className = 'evil-say';
       sayEl.textContent = SAYS[Math.floor(Math.random() * SAYS.length)];
-      sayEl.style.left = (o.x + o.size / 2) + 'px';
-      sayEl.style.top = (o.y - 8) + 'px';
       document.body.appendChild(sayEl);
     }
     function hideSay() { if (sayEl) { sayEl.remove(); sayEl = null; } }
     function updateSay(o) {
-      if (o) {
-        const t = performance.now();
-        if (sayFor !== o.slot && t - sayAt > 2500) { showSay(o); sayFor = o.slot; sayAt = t; }
-      } else hideSay();
+      if (!o) { hideSay(); sayFor = -1; return; }
+      if (sayFor !== o.slot || !sayEl) { showSay(); sayFor = o.slot; }
+      // 跟随鼠标悬浮位置（钳制屏内），始终悬在光标上方
+      sayEl.style.left = clamp(mouse.x, 60, Math.max(60, W - 60)) + 'px';
+      sayEl.style.top = Math.max(28, mouse.y - 18) + 'px';
     }
 
     /* ---------- 鼠标交互（穿透 forward 下 mousemove 全程可达） ---------- */

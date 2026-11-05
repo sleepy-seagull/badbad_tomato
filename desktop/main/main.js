@@ -158,7 +158,9 @@ function createOverlay() {
     icon: ICON,
     frame: false, transparent: true, resizable: false, movable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false }
+    // overlay 永不聚焦（showInactive + 点击穿透），必须关掉后台节流，
+    // 否则 rAF 被压到约 1fps：漂浮/碰撞/排斥全部近乎冻结
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
   overlayWin.loadURL(R('overlay/overlay.html'));
   overlayWin.setIgnoreMouseEvents(true, { forward: true });

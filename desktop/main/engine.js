@@ -409,8 +409,20 @@
        专注开始自动收集（封锁至下个休息周期）；非专注时可拖入封锁 5 分钟 */
     _collectAllEvils() {
       const stats = this.data.stats;
+      // 大条件：只要进入专注，所有邪番茄一律封锁至下个休息周期——
+      // 休息期手动封锁的 5 分钟限时记录也要升级（否则 5 分钟一到会在专注中逃逸）
+      let upgraded = 0;
+      stats.trashSlots.forEach(t => {
+        if (t.releaseAt) { t.releaseAt = 0; upgraded++; }
+      });
       const free = stats.evilSlots.filter(slot => !stats.trashSlots.some(t => t.slot === slot));
-      if (!free.length) return;
+      if (upgraded) {
+        this._ui('toast', { msg: '专注开始 · 桶内邪恶番茄转为封锁至休息', kind: 'good' });
+      }
+      if (!free.length) {
+        if (upgraded) { this._ui('sound', { name: 'evilTrash' }); this._bump(); }
+        return;
+      }
       free.forEach(slot => stats.trashSlots.push({ slot, releaseAt: 0 })); // 0 = 封锁至下个休息周期
       this._ui('toast', { msg: free.length + ' 只邪恶番茄被收进垃圾桶 · 休息时放出', kind: 'good' });
       this._ui('sound', { name: 'evilTrash' });

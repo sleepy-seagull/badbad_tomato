@@ -595,7 +595,13 @@
     if (s.rev !== lastRev) { lastRev = s.rev; fetchData(); }
   });
   badbad.onUI(u => { if (u.type === 'toast') toast(u.msg, u.kind); });
-  badbad.getPanelData().then(d => { D = d; renderData(); });
+  // 初次打开时引擎未必会广播（idle 等相位不周期推送），主题先以面板数据落地一次，
+  // 避免偶发出现"主面板浅色、数据面板深色"的不同步
+  badbad.getPanelData().then(d => {
+    D = d;
+    document.documentElement.dataset.theme = d.config.theme === 'light' ? 'light' : 'dark';
+    renderData();
+  });
 })();
 </script>
 </body>

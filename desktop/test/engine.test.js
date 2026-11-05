@@ -375,6 +375,39 @@ section('垃圾桶：非专注拖入封锁 5 分钟，到期自动释放');
   ok(s.trashCount === 0 && s.evilSlots.includes(slot), '5 分钟到期自动释放回桌面');
 }
 
+section('垃圾桶：休息期手动封锁，进专注后升级为封锁至休息（不再 5 分钟逃逸）');
+{
+  const e = makeEngine(false);
+  e.startWork();
+  e._advance(25 * MIN + 10);               // 番茄完成 → 选择
+  e._advance(60 * 1000 + 10);              // 选择超时 → 收工休息
+  e._advance(5 * MIN + 10);                // 休息结束 → 宽限
+  e._advance(30 * 1000 + 10);              // 宽限超时 → 爆炸繁衍第 1 只
+  e._advance(30 * 1000 + 10);              // 繁衍第 2 只
+  e._advance(30 * 1000 + 10);              // 繁衍第 3 只
+  e.startWork();                           // 专注自动收集 3 只（无限期封锁）
+  ok(e.snapshot().trashCount === 3, '自动收集 3 只进桶');
+  e._advance(25 * MIN + 10);               // 完成番茄 → 驱散 1 只，剩 2 只在桶
+  e.beginBreak();                          // 进入休息：桶内放出回桌面
+  let s = e.snapshot();
+  ok(s.trashCount === 0 && s.evilSlots.length === 2, '休息期 2 只邪番茄在桌面');
+  e._advance(1 * MIN);                     // 休息 1 分钟时拖入封锁
+  const desk = s.evilSlots.slice();
+  ok(desk.every(sl => e.trashEvil(sl) === true), '休息期拖入封锁 5 分钟');
+  e._advance(4 * MIN + 10 * 1000);         // 休息自然结束 → 宽限（距封锁约 4 分 10 秒）
+  ok(e.snapshot().phase === 'grace', '进入宽限期');
+  e._advance(15 * 1000);                   // 距封锁 4 分 25 秒，原 5 分钟期限未到
+  e.startWork();                           // 回到专注：限时封锁应升级为封锁至休息
+  ok(e.snapshot().phase === 'work', '回到专注');
+  e._advance(1 * MIN);                     // 越过原 5 分钟释放点（距封锁 5 分 25 秒）
+  s = e.snapshot();
+  ok(s.trashCount === 2 && s.trashSlots.every(t2 => t2.releaseAt === 0), '专注中原 5 分钟封锁不逃逸，已升级为封锁至休息');
+  e._advance(25 * MIN + 10);               // 完成本番茄 → 驱散 1 只 → 选择
+  e.beginBreak();                          // 进入休息 → 桶内最后 1 只放出
+  s = e.snapshot();
+  ok(s.trashCount === 0 && s.evilSlots.length === 1, '下个休息周期放出');
+}
+
 section('垃圾桶：演示模式封锁缩放为 5 秒');
 {
   const e = makeEngine(true);
