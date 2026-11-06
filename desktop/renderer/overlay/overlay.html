@@ -272,7 +272,7 @@
         o.wanderT = 2.5 + Math.random() * 3;
         o.angle += (Math.random() - 0.5) * Math.PI * 1.2;
       }
-      const base = 18 + o.seed * 14;
+      const base = 26 + o.seed * 22; // 26~48 px/s：肉眼可感知的慢速漂浮
       o.vx += (Math.cos(o.angle) * base - o.vx) * 0.8 * dt;
       o.vy += (Math.sin(o.angle) * base - o.vy) * 0.8 * dt;
       // 鼠标热区排斥：靠近即被自然推开（力随距离衰减）
@@ -345,9 +345,13 @@
       tomatos.forEach(o => step(o, dt));
       collide();
       draw();
-      requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    function rafLoop(t) { frame(t); requestAnimationFrame(rafLoop); }
+    requestAnimationFrame(rafLoop);
+    // 兜底驱动：Windows 会把透明置顶覆盖层误判为"被遮挡"而暂停 rAF，
+    // 漂浮/碰撞随即全部停摆。这里用共享时钟的定时器继续推进物理——
+    // rAF 正常运转时两次步进间隔≈0（dt≈0），不会双重推进
+    setInterval(() => frame(performance.now()), 16);
 
     /* ---------- 气泡 ----------
        悬停哪只番茄就立刻冒话，悬浮期间持续跟随鼠标；
