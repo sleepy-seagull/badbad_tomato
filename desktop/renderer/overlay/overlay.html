@@ -287,6 +287,9 @@
           o.vy += dy / d * f;
         }
       }
+      // 位置积分：力 → 速度 → 位移（此前缺失，漂浮/排斥全部无效）
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
       // 边界反弹
       if (o.x < MARGIN) { o.x = MARGIN; o.vx = Math.abs(o.vx); o.angle = Math.PI - o.angle; }
       if (o.x > W - o.size - MARGIN) { o.x = W - o.size - MARGIN; o.vx = -Math.abs(o.vx); o.angle = Math.PI - o.angle; }

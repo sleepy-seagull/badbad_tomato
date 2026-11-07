@@ -59,9 +59,10 @@
     render({ phase: 'idle', remainingMs: 90 * 60000, level: 1, evilCount: 0, config: { theme: 'dark' } });
     badbad.onState(render);
 
-    /* ---------- 自实现拖动（app-region:drag 会吞点击，故用增量位移 + IPC 移窗） ---------- */
+    /* ---------- 自实现拖动（app-region:drag 会吞点击，故用增量位移 + IPC 移窗） ----------
+       热区统一为整窗：132×148 全部可点/可拖，不再只有中间卡片响应 */
     let drag = null, suppressClick = false;
-    wrap.addEventListener('mousedown', e => {
+    window.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
       drag = { x: e.screenX, y: e.screenY, lastX: e.screenX, lastY: e.screenY, moved: false };
       suppressClick = false;
@@ -71,7 +72,7 @@
       const dx = e.screenX - drag.lastX, dy = e.screenY - drag.lastY;
       drag.lastX = e.screenX; drag.lastY = e.screenY;
       if (!drag.moved) {
-        if (Math.abs(e.screenX - drag.x) + Math.abs(e.screenY - drag.y) < 4) return; // 抖动阈值
+        if (Math.abs(e.screenX - drag.x) + Math.abs(e.screenY - drag.y) < 6) return; // 抖动阈值
         drag.moved = true;
         document.body.classList.add('dragging');
       }
@@ -85,7 +86,7 @@
       }
       drag = null;
     });
-    wrap.addEventListener('click', () => {
+    window.addEventListener('click', () => {
       if (suppressClick) { suppressClick = false; return; } // 拖动后松手不视为点击
       badbad.action('restore-timer');
     });

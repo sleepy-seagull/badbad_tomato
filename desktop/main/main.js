@@ -117,6 +117,7 @@ function createTimerWindow() {
   // 页面加载完成晚于引擎初始广播，补推一次当前状态，避免初始渲染空白
   timerWin.webContents.on('did-finish-load', () => {
     if (engine) timerWin.webContents.send('badbad:state', engine.snapshot());
+    try { timerWin.setIcon(ICON); } catch (e) {} // 任务栏图标偶发被 Windows 图标缓存吞掉，加载后重设一次
   });
   timerWin.on('moved', () => {
     if (timerWin.isMinimized()) return;
@@ -164,6 +165,9 @@ function createOverlay() {
   });
   overlayWin.loadURL(R('overlay/overlay.html'));
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
+  // screen-saver 级置顶：普通 alwaysOnTop 会被截图工具/全屏应用压沉到桌面层级
+  overlayWin.setAlwaysOnTop(true, 'screen-saver');
+  overlayWin.on('show', () => overlayWin.setAlwaysOnTop(true, 'screen-saver'));
   // 退出（isQuitting）时放行 close：否则 app.quit() 会被拦截，垃圾桶窗口遗留在桌面
   overlayWin.on('close', e => {
     if (!app.isQuitting) { e.preventDefault(); overlayWin.hide(); overlayShown = false; }
