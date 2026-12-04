@@ -27,10 +27,10 @@ npm start      # 启动应用
 
 ```bash
 npm test       # 引擎单元测试（142 项：番茄相位流/轮次时长自定义/延长正计时与半小时提醒/储备追加续休/长休息/收尾截断/爆炸繁衍/垃圾桶封锁与限时升级/清除邪番茄/提前结束休息直通开工/剩余专注实时余量/进化/波峰计算/状态恢复）
-npm dist       # electron-builder 打包 Windows 便携版 exe
+npm dist       # electron-builder 打包 Windows 安装版 install.exe（NSIS）
 ```
 
-打包产物位于 `desktop/dist/`，单文件绿色便携，无需安装。
+打包产物为 `desktop/dist/badbad_tomato_<版本>_install.exe`（NSIS 安装版）：安装一次，桌面与开始菜单自动生成快捷方式，自带卸载器，此后像普通软件一样从快捷方式打开。
 
 ## 技术架构
 

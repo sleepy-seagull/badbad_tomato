@@ -11,7 +11,7 @@
     "start": "electron .",
     "test": "node test/engine.test.js",
     "serve": "node test/serve.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "latest",
@@ -28,11 +28,16 @@
       "assets/**/*"
     ],
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "build/icon.png"
     },
-    "portable": {
-      "artifactName": "badbad_tomato_${version}_portable.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "badbad_tomato",
+      "artifactName": "badbad_tomato_${version}_install.exe"
     }
   }
 }
