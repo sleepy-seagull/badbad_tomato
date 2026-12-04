@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "badbad-tomato",
   "productName": "badbad_tomato",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "为波峰状态切换体质设计的自适应番茄钟（桌面端）",
   "main": "main/main.js",
   "author": "seagull",
